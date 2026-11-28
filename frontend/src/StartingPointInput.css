@@ -1,0 +1,51 @@
+.starting-point-container {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 400px;
+  margin-bottom: 16px;
+}
+
+.starting-point-container label {
+  font-weight: bold;
+}
+
+.starting-point-container input {
+  padding: 8px;
+  font-size: 15px;
+  border: 1px solid #333;
+  border-radius: 4px;
+}
+
+.status-message {
+  font-size: 14px;
+  color: #666;
+}
+
+.suggestions-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: white;
+  border: 1px solid #333;
+  border-radius: 4px;
+  list-style-type: none;
+  padding: 0;
+  margin: 4px 0 0 0;
+  z-index: 10;
+  max-height: 200px;
+  overflow-y: auto;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+}
+
+.suggestion-item {
+  padding: 10px;
+  cursor: pointer;
+  border-bottom: 1px solid #eee;
+}
+
+.suggestion-item:hover {
+  background-color: #f3f4f6;
+}
