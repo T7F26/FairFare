@@ -5,8 +5,22 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
 //follow the .env example for this to work, The public token is in our chat
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
+const GTA_POLYGON = [
+    [-80.00, 43.65], [-80.00, 43.85], [-79.80, 44.15], [-79.55, 44.35], [-79.20, 44.30], 
+    [-78.60, 44.15], [-78.45, 43.95], [-78.70, 43.85], [-79.00, 43.80], [-79.75, 43.25], 
+    [-79.85, 43.30], [-79.95, 43.50], [-80.00, 43.65]
+];
 
-const GTA_BBOX = [-80.20, 43.25, -78.45, 44.55];
+function isPointInGTA(lon,lat){
+    let inside = false;
+    for(let i = 0, j=GTA_POLYGON.length-1; i<GTA_POLYGON.length; j=i++){
+        const xi = GTA_POLYGON[i][0], yi = GTA_POLYGON[i][1];
+        const xj = GTA_POLYGON[j][0], yj = GTA_POLYGON[j][1];
+        const intersect = ((yi>lat)!==(yj>lat))&&(lon<(xj-xi)*(lat-yi)/(yj-yi)+ xi);
+        if(intersect) inside= !inside;
+    }
+    return inside;
+}
 
 export default function StartingPointInput({onLocationSelect}){
     const [inputValue, setInputValue] = useState('');
@@ -44,8 +58,9 @@ export default function StartingPointInput({onLocationSelect}){
                 new URLSearchParams({
                     access_token: MAPBOX_TOKEN,
                     autocomplete: 'true',
-                    limit: '5',
-                    bbox: GTA_BBOX.join(','),
+                    limit: '10',
+                    country: 'ca',
+                    proximity:'-79.38,43.65',
                 });
                 const backendurl=`${API_URL}/api/stops/search?q=${encodeURIComponent(inputValue)}`;
                 const [mapboxResult,backendResult] = await Promise.allSettled([
@@ -56,28 +71,45 @@ export default function StartingPointInput({onLocationSelect}){
                 let mapboxSuggestions=[];
                 let hadApiError = false;
                 let stopSuggestions = [];
+                let hadOutsideMatch = false;
+                let topIsOutside = false;
 
                 if(mapboxResult.status==='fulfilled' && mapboxResult.value.ok){
-                    const mapboxData= await mapboxResult.value.json();
-                    mapboxSuggestions=(mapboxData.features || []).map(f => ({
-                    id: f.id,
-                    name: f.place_name,
-                    type: 'address',
-                    lat: f.center[1],
-                    lon: f.center[0]
+                    const mapboxData = await mapboxResult.value.json();
+                    const features = mapboxData.features || [];
+                    topIsOutside = features.length > 0 && !isPointInGTA(features[0].center[0], features[0].center[1]);
+
+                    mapboxSuggestions=features
+                    .filter(f =>{
+                        const  isInside = isPointInGTA(f.center[0], f.center[1]);
+                        if(!isInside) hadOutsideMatch = true;
+                        return isInside;
+                    })
+                    .map(f => ({
+                        id:f.id,
+                        name:f.place_name,
+                        type: 'address',
+                        lat: f.center[1],
+                        lon:f.center[0]
                     }));
                 }else{
-                    hadApiError = true;
+                    hadApiError=true;
                 }
                 if(backendResult.status==='fulfilled' && backendResult.value.ok){
                     const backendData = await backendResult.value.json();
                     if(Array.isArray(backendData)){
-                        stopSuggestions=backendData.map(s => ({
-                        id: s.stop_id,
-                        name: s.stop_name,
-                        type: 'stop',
-                        lat: s.stop_lat,
-                        lon: s.stop_lon
+                        stopSuggestions = backendData
+                        .filter(s =>{
+                            const isInside = isPointInGTA(Number(s.stop_lon), Number(s.stop_lat));
+                            if(!isInside) hadOutsideMatch = true;
+                            return isInside
+                        })
+                        .map(s=>({
+                            id:s.stop_id,
+                            name:s.stop_name,
+                            type:'stop',
+                            lat: Number(s.stop_lat),
+                            lon: Number(s.stop_lon)
                         }));
                     }
                 }else{
@@ -85,14 +117,16 @@ export default function StartingPointInput({onLocationSelect}){
                 }
                 if(ignore) return;
                 const combined = [...stopSuggestions, ...mapboxSuggestions];
-                if(combined.length>0){
-                    setSuggestions(combined);
-                }else{
-                    setSuggestions([]);
+                setSuggestions(combined);
+                if(topIsOutside){
+                    setError('Location is outside the GTA. FairFare only covers the GTA.');
+                }else if(combined.length === 0){
                     if(hadApiError){
                         setError('An error occurred while searching.');
+                    }else if(hadOutsideMatch){
+                        setError('Location is outside the GTA. FairFare only covers the GTA.');
                     }else{
-                        setError('Location not found. FairFare only covers the GTA.')
+                        setError('Location not found.')
                     }
                 }
             }catch(err){
@@ -123,7 +157,7 @@ export default function StartingPointInput({onLocationSelect}){
             {suggestions.length>0 && (
                 <ul className="suggestions-list">
                     {suggestions.map((place)=>(
-                        <li key={place.id} onClick={()=>handleSuggestionClick(place)} className="suggestion-item">
+                        <li key={`${place.type}-${place.id}`} onClick={()=>handleSuggestionClick(place)} className="suggestion-item">
                             {place.name}
                         </li>
                     ))}
