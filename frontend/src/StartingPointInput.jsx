@@ -1,6 +1,7 @@
 import { useState, useEffect,useRef } from "react";
 import './StartingPointInput.css';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
 //follow the .env example for this to work, The public token is in our chat
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
@@ -11,13 +12,21 @@ export default function StartingPointInput({onLocationSelect}){
     const [inputValue, setInputValue] = useState('');
     const [suggestions, setSuggestions] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
-    const [error, setError] = useState(false);
+    const [error, setError] = useState('');
     const debounceTimer = useRef(null);
-    
-    useEffect(()=> {
-        if(inputValue.trim().length <3){
+
+    const handleInputChange = (e) => {
+        const value = e.target.value;
+        setInputValue(value);
+        if(value.trim().length < 3){
             setSuggestions([]);
             setError('');
+            if(debounceTimer.current) clearTimeout(debounceTimer.current);
+        }
+    };
+
+    useEffect(()=> {
+        if(inputValue.trim().length <3){
             return;
         }
         if(debounceTimer.current) clearTimeout(debounceTimer.current);
@@ -33,7 +42,7 @@ export default function StartingPointInput({onLocationSelect}){
                     limit: '5',
                     bbox: GTA_BBOX.join(','),
                 });
-                const backendurl=`http://localhost:4000/api/stops/search?q=${encodeURIComponent(inputValue)}`;
+                const backendurl=`${API_URL}/api/stops/search?q=${encodeURIComponent(inputValue)}`;
                 const [mapboxRes,backendRes] = await Promise.all([
                     fetch(mapboxurl),
                     fetch(backendurl)
@@ -43,7 +52,9 @@ export default function StartingPointInput({onLocationSelect}){
                 const mapboxSuggestions=(mapboxData.features || []).map(f => ({
                     id: f.id,
                     name: f.place_name,
-                    type: 'address'
+                    type: 'address',
+                    lat: f.center[1],
+                    lon: f.center[0]
                 }));
                 let stopSuggestions = [];
                 if(backendRes.ok){
@@ -84,7 +95,7 @@ export default function StartingPointInput({onLocationSelect}){
     return(
         <div className="starting-point-container">
             <label htmlFor="starting-point">Starting Point</label>
-            <input id="starting-point" type="text" value={inputValue} onChange={(e) => setInputValue(e.target.value)} placeholder="Enter an address or stop name" autoComplete="off"/>
+            <input id="starting-point" type="text" value={inputValue} onChange={handleInputChange} placeholder="Enter an address or stop name" autoComplete="off"/>
             {isLoading && <p className="status-message">Searching...</p>}
             {error && <p className="message error">X {error}</p>}
             {suggestions.length>0 && (
