@@ -161,16 +161,6 @@ describe('Error Handling and Validation', ()=>{
             expect(screen.getByText(/An error occurred while searching./i)).toBeInTheDocument();
         });
     });
-    it('displays the GTA error message when no locations are found', async() => {
-        fetchMock.mockResolvedValueOnce(Response.json({features: []}));
-        fetchMock.mockResolvedValueOnce(Response.json([]));
-        const user = userEvent.setup();
-        render(<StartingPointInput/>);
-        await user.type(screen.getByLabelText(/Starting Point/i), 'Ottawa');
-        await waitFor(()=>{
-            expect(screen.getByText(/Location not found. FairFare only covers the GTA./i)).toBeInTheDocument();
-        });
-    });
     it('displays a generic error message if the API request fails', async () =>{
         fetchMock.mockRejectedValueOnce(new TypeError('Network error'));
         fetchMock.mockRejectedValueOnce(new TypeError('Network error'));
@@ -182,4 +172,60 @@ describe('Error Handling and Validation', ()=>{
             expect(screen.getByText(/X An error occurred while searching./i)).toBeInTheDocument();
         });
     });
+    it('displays the specific out-of-bounds message when a location is found but outside the GTA', async()=>{
+        fetchMock.mockResolvedValueOnce(Response.json({
+            features:[{id:'1', place_name:'Guelph,ON', center:[-80.25,43.55]}]
+        }));
+        fetchMock.mockResolvedValueOnce(Response.json([]));
+        const user = userEvent.setup();
+        render(<StartingPointInput/>);
+        await user.type(screen.getByLabelText(/Starting Point/i),'Guelph');
+        await waitFor(()=>{
+            expect(screen.getByText(/Location is outside the GTA. FairFare only covers the GTA/i)).toBeInTheDocument();
+        });
+    });
+    it('displays the not-found message if no locations exist at all', async () =>{
+        fetchMock.mockResolvedValueOnce(Response.json({features:[]}));
+        fetchMock.mockResolvedValueOnce(Response.json([]));
+        const user = userEvent.setup();
+        render(<StartingPointInput/>);
+        await user.type(screen.getByLabelText(/Starting Point/i), 'asdfghjkl');
+        await waitFor(()=>{
+            expect(screen.getByText(/Location not found./i)).toBeInTheDocument();
+        });
+    });
+    it('shows outside GTA error if Mapbox top result is outside, even if a GTA stop matches', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({
+        features: [{ id: 'mb1', place_name: 'Ottawa, ON', center: [-75.69, 45.42] }]
+    }));
+    fetchMock.mockResolvedValueOnce(Response.json([
+        { stop_id: 's1', stop_name: 'Ottawa Street Stop', stop_lat: 43.6, stop_lon: -79.3 }
+    ]));
+    const user = userEvent.setup();
+    render(<StartingPointInput/>);
+    await user.type(screen.getByLabelText(/Starting Point/i), 'Ottawa');
+    await waitFor(()=>{
+        expect(screen.getByText(/Location is outside the GTA/i)).toBeInTheDocument();
+        expect(screen.getByText(/Ottawa Street Stop/i)).toBeInTheDocument();
+    });
+  });
+  it('filters out outside stops and addresses while keeping inside ones', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({
+        features: [{ id: 'mb1', place_name: 'Guelph, ON', center: [-80.25, 43.55] },
+                {id:'mb2', place_name: '123 Main St, Toronto, ON', center:[-79.38,43.65]}
+        ]
+    }));
+    fetchMock.mockResolvedValueOnce(Response.json([
+        { stop_id: 's1', stop_name: 'Union Station', stop_lat: 43.6, stop_lon: -79.3 },
+        {stop_id:'s2', stop_name: 'Guelph Central Station', stop_lat: 43.54, stop_lon: -80.25}
+    ]));
+    const user = userEvent.setup();
+    render(<StartingPointInput/>);
+    await user.type(screen.getByLabelText(/Starting Point/i), 'test');
+    await waitFor(()=>{
+        expect(screen.getByText(/123 Main St/i)).toBeInTheDocument();
+        expect(screen.getByText(/Union Station/i)).toBeInTheDocument();
+        expect(screen.queryByText(/Guelph/i)).not.toBeInTheDocument();
+    });
+  });
 });
