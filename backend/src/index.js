@@ -269,6 +269,22 @@ app.post("/api/admin/fare-changes/publish", async(req, res) =>{
   }
 });
 
+app.get("/api/stops/search", async(req,res)=>{
+  try{
+    const query = req.query.q;
+    if(!query || query.length <3 ) return res.json([]);
+    const result = await pool.query(`SELECT stop_id, stop_name, stop_lat, stop_lon 
+       FROM stops 
+       WHERE stop_name ILIKE $1 
+       LIMIT 5`,
+      [`%${query}%`]);
+    res.json(result.rows);
+  }catch(error){
+    console.error("Stop search failed:", error);
+    res.status(500).json({error:"Failed to search stops"});
+  }
+});
+
 // Start the server only when this file is run directly (not in tests)
 if (require.main === module) {
   const port = process.env.PORT || 4000;

@@ -6,7 +6,7 @@ import "@testing-library/jest-dom";
 
 describe("ImportData Component", () =>{
     beforeEach(()=>{
-        global.fetch = vi.fn();
+        globalThis.fetch = vi.fn();
     });
     it("renders the form correctly", () => {
         render(<ImportData/>);
@@ -22,7 +22,7 @@ describe("ImportData Component", () =>{
         expect(screen.getByText(/✖ Choose an agency/i)).toBeInTheDocument();
     });
     it("shows a success message and record count on valid upload", async() => {
-    global.fetch.mockResolvedValueOnce({
+    globalThis.fetch.mockResolvedValueOnce({
         ok:true,
         json: async () => ({ valid: true, recordCounts: { "stops.txt": 10, "routes.txt": 5 } }),
     });
@@ -36,7 +36,7 @@ describe("ImportData Component", () =>{
     });
 });
 it("shows the specific error message if the API rejects the file", async() => {
-    global.fetch.mockResolvedValueOnce({
+    globalThis.fetch.mockResolvedValueOnce({
         ok: false,
         json: async() => ({code: "AGENCY_MISMATCH"}),
     });
