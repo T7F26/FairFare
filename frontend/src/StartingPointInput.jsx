@@ -14,21 +14,26 @@ export default function StartingPointInput({onLocationSelect}){
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const debounceTimer = useRef(null);
+    const selectedName = useRef(null);
 
     const handleInputChange = (e) => {
         const value = e.target.value;
         setInputValue(value);
+        setError('');
+        if(onLocationSelect) onLocationSelect(null);
+        selectedName.current = null;
+        setSuggestions([]);
         if(value.trim().length < 3){
-            setSuggestions([]);
-            setError('');
+            setIsLoading(false);
             if(debounceTimer.current) clearTimeout(debounceTimer.current);
         }
     };
 
     useEffect(()=> {
-        if(inputValue.trim().length <3){
-            return;
-        }
+        if(inputValue===selectedName.current) return;
+        if(inputValue.trim().length <3) return;
+
+        let ignore = false;
         if(debounceTimer.current) clearTimeout(debounceTimer.current);
 
         debounceTimer.current = setTimeout(async() =>{
@@ -43,22 +48,29 @@ export default function StartingPointInput({onLocationSelect}){
                     bbox: GTA_BBOX.join(','),
                 });
                 const backendurl=`${API_URL}/api/stops/search?q=${encodeURIComponent(inputValue)}`;
-                const [mapboxRes,backendRes] = await Promise.all([
+                const [mapboxResult,backendResult] = await Promise.allSettled([
                     fetch(mapboxurl),
                     fetch(backendurl)
-                ])
+                ]);
+                if(ignore) return;
+                let mapboxSuggestions=[];
+                let hadApiError = false;
+                let stopSuggestions = [];
 
-                const mapboxData=await mapboxRes.json();
-                const mapboxSuggestions=(mapboxData.features || []).map(f => ({
+                if(mapboxResult.status==='fulfilled' && mapboxResult.value.ok){
+                    const mapboxData= await mapboxResult.value.json();
+                    mapboxSuggestions=(mapboxData.features || []).map(f => ({
                     id: f.id,
                     name: f.place_name,
                     type: 'address',
                     lat: f.center[1],
                     lon: f.center[0]
-                }));
-                let stopSuggestions = [];
-                if(backendRes.ok){
-                    const backendData = await backendRes.json();
+                    }));
+                }else{
+                    hadApiError = true;
+                }
+                if(backendResult.status==='fulfilled' && backendResult.value.ok){
+                    const backendData = await backendResult.value.json();
                     if(Array.isArray(backendData)){
                         stopSuggestions=backendData.map(s => ({
                         id: s.stop_id,
@@ -69,27 +81,37 @@ export default function StartingPointInput({onLocationSelect}){
                         }));
                     }
                 }else{
-                    console.warn("Backend stop search failed, continuing with Mapbox only");
+                    hadApiError=true;
                 }
+                if(ignore) return;
                 const combined = [...stopSuggestions, ...mapboxSuggestions];
                 if(combined.length>0){
                     setSuggestions(combined);
                 }else{
                     setSuggestions([]);
-                    setError('Location not found. FairFare only covers the GTA.');
+                    if(hadApiError){
+                        setError('An error occurred while searching.');
+                    }else{
+                        setError('Location not found. FairFare only covers the GTA.')
+                    }
                 }
             }catch(err){
-                console.error('Geocoding error:', err);
-                setError('An error occured while searching.');
+                if(!ignore) setError('An error occurred while searching.');
             }finally{
-                setIsLoading(false);
+                if(!ignore) setIsLoading(false);
             }
         }, 400);
-        return () => clearTimeout(debounceTimer.current);
+        return () => {
+            ignore = true;
+            clearTimeout(debounceTimer.current);
+            setIsLoading(false);
+        };
     }, [inputValue]);
-    const handleSuggestionCLick = (place) => {
+    const handleSuggestionClick = (place) => {
+        selectedName.current = place.name;
         setInputValue(place.name);
         setSuggestions([]);
+        setError('');
         if(onLocationSelect) onLocationSelect(place);
     };
     return(
@@ -101,7 +123,7 @@ export default function StartingPointInput({onLocationSelect}){
             {suggestions.length>0 && (
                 <ul className="suggestions-list">
                     {suggestions.map((place)=>(
-                        <li key={place.id} onClick={()=>handleSuggestionCLick(place)} className="suggestion-item">
+                        <li key={place.id} onClick={()=>handleSuggestionClick(place)} className="suggestion-item">
                             {place.name}
                         </li>
                     ))}
