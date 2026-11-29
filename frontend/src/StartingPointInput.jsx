@@ -6,7 +6,7 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 //follow the .env example for this to work, The public token is in our chat
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 
-const GTA_BBOX = [-80.20, 43.25, -78.45, 44.55];;
+const GTA_BBOX = [-80.20, 43.25, -78.45, 44.55];
 
 export default function StartingPointInput({onLocationSelect}){
     const [inputValue, setInputValue] = useState('');
