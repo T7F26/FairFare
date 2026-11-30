@@ -193,7 +193,7 @@ export default function StartingPointInput({onLocationSelect}){
     };
     return(
         <div className="starting-point-container">
-            <input id="starting-point" type="text" value={inputValue} onChange={handleInputChange} placeholder="Enter an address or stop name" autoComplete="off"/>
+            <input id="starting-point" type="text" value={inputValue} onChange={handleInputChange} placeholder="Enter an address or stop name" autoComplete="off" aria-label="From"/>
             {isLoading && <p className="status-message">Searching...</p>}
             {error && <p className="message error">✖ {error}</p>}            
             {suggestions.length>0 && (
