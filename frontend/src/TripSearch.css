@@ -10,23 +10,3 @@
 .trip-search h2 {
   margin-top: 0;
 }
-
-.trip-search .intro {
-  margin-bottom: 20px;
-}
-
-.trip-search fieldset {
-  border: none;
-  margin: 0 0 16px;
-  padding: 0;
-}
-
-.trip-search legend {
-  font-weight: bold;
-  font-size: 18px;
-  margin-bottom: 8px;
-}
-
-.trip-search .selected-place {
-  margin-top: 12px;
-}
