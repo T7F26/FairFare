@@ -130,7 +130,10 @@ export default function StartingPointInput({onLocationSelect}){
                     }
                 }
             }catch(err){
-                if(!ignore) setError('An error occurred while searching.');
+                if(!ignore){ 
+                    console.error('Geocoding error:', err);
+                    setError('An error occurred while searching.');
+                    }
             }finally{
                 if(!ignore) setIsLoading(false);
             }
