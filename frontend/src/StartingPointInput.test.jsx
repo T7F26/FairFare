@@ -26,7 +26,7 @@ describe('StartingPointInput Integration', ()=>{
         );
         const user = userEvent.setup();
         render(<StartingPointInput/>);
-        await user.type(screen.getByLabelText(/Starting Point/i), 'test query');
+        await user.type(screen.getByLabelText(/From/i), 'test query');
         await waitFor(()=>{
             expect(screen.getByText(/Union Station/i)).toBeInTheDocument();
             expect(screen.getByText(/123 Main St/i)).toBeInTheDocument();
@@ -42,7 +42,7 @@ describe('StartingPointInput Integration', ()=>{
         const user = userEvent.setup();
         render(<StartingPointInput />);
     
-        await user.type(screen.getByLabelText(/Starting Point/i), 'test query');
+        await user.type(screen.getByLabelText(/From/i), 'test query');
 
         await waitFor(() => {
         expect(screen.getByText(/456 Queen St/i)).toBeInTheDocument();
@@ -55,7 +55,7 @@ describe('StartingPointInput Integration', ()=>{
         const onLocationSelect = vi.fn();
         const user = userEvent.setup();
         render(<StartingPointInput onLocationSelect={onLocationSelect}/>);
-        await user.type(screen.getByLabelText(/Starting Point/i),'Union');
+        await user.type(screen.getByLabelText(/From/i),'Union');
         const suggestion = await screen.findByText(/Union Station/i);
         await user.click(suggestion);
 
@@ -66,13 +66,13 @@ describe('StartingPointInput Integration', ()=>{
             lon: -79.38
         }));
         onLocationSelect.mockClear();
-        await user.type(screen.getByLabelText(/Starting Point/i), 'extra text');
+        await user.type(screen.getByLabelText(/From/i), 'extra text');
         expect(onLocationSelect).toHaveBeenCalledWith(null);
     });
     it('does not search if input is under 3 characters', async () => {
         const user = userEvent.setup();
         render(<StartingPointInput/>);
-        await user.type(screen.getByLabelText(/Starting Point/i), 'Un');
+        await user.type(screen.getByLabelText(/From/i), 'Un');
         await new Promise(r => setTimeout(r,500));
         expect(fetchMock).not.toHaveBeenCalled();
 
@@ -84,7 +84,7 @@ describe('StartingPointInput Integration', ()=>{
         const user = userEvent.setup();
         render(<StartingPointInput />);
         
-        await user.type(screen.getByLabelText(/Starting Point/i), 'Union');
+        await user.type(screen.getByLabelText(/From/i), 'Union');
         const suggestion = await screen.findByText(/Union Station/i);
         
         expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -103,7 +103,7 @@ describe('StartingPointInput Integration', ()=>{
         const user = userEvent.setup();
         render(<StartingPointInput />);
         
-        const input = screen.getByLabelText(/Starting Point/i);
+        const input = screen.getByLabelText(/From/i);
         
         await user.type(input, 'U');
         await user.type(input, 'n');
@@ -125,7 +125,7 @@ describe('StartingPointInput Integration', ()=>{
         const user = userEvent.setup();
         render(<StartingPointInput />);
         
-        await user.type(screen.getByLabelText(/Starting Point/i), 'Union');
+        await user.type(screen.getByLabelText(/From/i), 'Union');
         
         await waitFor(() => {
             expect(screen.getByText(/Searching.../i)).toBeInTheDocument();
@@ -145,7 +145,7 @@ describe('Error Handling and Validation', ()=>{
         fetchMock.mockResolvedValueOnce(Response.json([{stop_id: 's1', stop_name: 'Union Station', stop_lat:43.6, stop_lon: -79.3}]));
         const user = userEvent.setup();
         render(<StartingPointInput/>);
-        await user.type(screen.getByLabelText(/Starting Point/i), 'Union');
+        await user.type(screen.getByLabelText(/From/i), 'Union');
 
         await waitFor(()=>{
             expect(screen.getByText(/Union Station/i)).toBeInTheDocument();
@@ -156,7 +156,7 @@ describe('Error Handling and Validation', ()=>{
         fetchMock.mockResolvedValueOnce(Response.json([]));
         const user = userEvent.setup();
         render(<StartingPointInput/>);
-        await user.type(screen.getByLabelText(/Starting Point/i),'Union');
+        await user.type(screen.getByLabelText(/From/i),'Union');
         await waitFor(()=>{
             expect(screen.getByText(/An error occurred while searching./i)).toBeInTheDocument();
         });
@@ -167,7 +167,7 @@ describe('Error Handling and Validation', ()=>{
         const user = userEvent.setup();
         render(<StartingPointInput/>);
         
-        await user.type(screen.getByLabelText(/Starting Point/i), 'Union Station');
+        await user.type(screen.getByLabelText(/From/i), 'Union Station');
         await waitFor(()=>{
             expect(screen.getByText(/X An error occurred while searching./i)).toBeInTheDocument();
         });
@@ -179,7 +179,7 @@ describe('Error Handling and Validation', ()=>{
         fetchMock.mockResolvedValueOnce(Response.json([]));
         const user = userEvent.setup();
         render(<StartingPointInput/>);
-        await user.type(screen.getByLabelText(/Starting Point/i),'Guelph');
+        await user.type(screen.getByLabelText(/From/i),'Guelph');
         await waitFor(()=>{
             expect(screen.getByText(/Location is outside the GTA. FairFare only covers the GTA/i)).toBeInTheDocument();
         });
@@ -189,7 +189,7 @@ describe('Error Handling and Validation', ()=>{
         fetchMock.mockResolvedValueOnce(Response.json([]));
         const user = userEvent.setup();
         render(<StartingPointInput/>);
-        await user.type(screen.getByLabelText(/Starting Point/i), 'asdfghjkl');
+        await user.type(screen.getByLabelText(/From/i), 'asdfghjkl');
         await waitFor(()=>{
             expect(screen.getByText(/Location not found./i)).toBeInTheDocument();
         });
@@ -203,7 +203,7 @@ describe('Error Handling and Validation', ()=>{
     ]));
     const user = userEvent.setup();
     render(<StartingPointInput/>);
-    await user.type(screen.getByLabelText(/Starting Point/i), 'Ottawa');
+    await user.type(screen.getByLabelText(/From/i), 'Ottawa');
     await waitFor(()=>{
         expect(screen.getByText(/Location is outside the GTA/i)).toBeInTheDocument();
         expect(screen.getByText(/Ottawa Street Stop/i)).toBeInTheDocument();
@@ -221,7 +221,7 @@ describe('Error Handling and Validation', ()=>{
     ]));
     const user = userEvent.setup();
     render(<StartingPointInput/>);
-    await user.type(screen.getByLabelText(/Starting Point/i), 'test');
+    await user.type(screen.getByLabelText(/From/i), 'test');
     await waitFor(()=>{
         expect(screen.getByText(/123 Main St/i)).toBeInTheDocument();
         expect(screen.getByText(/Union Station/i)).toBeInTheDocument();
