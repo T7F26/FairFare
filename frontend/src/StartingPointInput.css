@@ -40,6 +40,14 @@
   box-shadow: 0 4px 6px rgba(0,0,0,0.1);
 }
 
+.starting-point-container .message.error {
+    color: #b00020;
+}
+
+.starting-point-container .suggestion-item {
+    color: #1a1a1a;
+}
+
 .suggestion-item {
   padding: 10px;
   cursor: pointer;

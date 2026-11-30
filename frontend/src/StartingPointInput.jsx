@@ -10,7 +10,14 @@ const GTA_POLYGON = [
     [-78.60, 44.15], [-78.45, 43.95], [-78.70, 43.85], [-79.00, 43.80], [-79.75, 43.25], 
     [-79.85, 43.30], [-79.95, 43.50], [-80.00, 43.65]
 ];
-
+const MIN_RELEVANCE = 0.75;
+const normalize = (text = '') =>
+    text.toLowerCase()
+        .replace(/\bcenter\b/g, 'centre')
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim();
+const matchesQuery = (query, text) =>
+    normalize(query).split(' ').every(word => normalize(text).includes(word));
 function isPointInGTA(lon,lat){
     let inside = false;
     for(let i = 0, j=GTA_POLYGON.length-1; i<GTA_POLYGON.length; j=i++){
@@ -63,20 +70,33 @@ export default function StartingPointInput({onLocationSelect}){
                     proximity:'-79.38,43.65',
                 });
                 const backendurl=`${API_URL}/api/stops/search?q=${encodeURIComponent(inputValue)}`;
-                const [mapboxResult,backendResult] = await Promise.allSettled([
+                const poiUrl = 'https://api.mapbox.com/search/searchbox/v1/forward?' +
+                new URLSearchParams({
+                    q: inputValue,
+                    access_token: MAPBOX_TOKEN,
+                    types: 'poi',
+                    auto_complete: 'true',
+                    limit: '10',
+                    country: 'ca',
+                    language: 'en',
+                    proximity: '-79.38,43.65',
+                });
+                const [mapboxResult,backendResult, poiResult] = await Promise.allSettled([
                     fetch(mapboxurl),
-                    fetch(backendurl)
+                    fetch(backendurl),
+                    fetch(poiUrl)
                 ]);
                 if(ignore) return;
                 let mapboxSuggestions=[];
-                let hadApiError = false;
                 let stopSuggestions = [];
+                let poiSuggestions = [];
+                let hadApiError = false;
                 let hadOutsideMatch = false;
                 let topIsOutside = false;
 
                 if(mapboxResult.status==='fulfilled' && mapboxResult.value.ok){
                     const mapboxData = await mapboxResult.value.json();
-                    const features = mapboxData.features || [];
+                    const features = (mapboxData.features || []).filter(f=>(f.relevance ?? 1) >= MIN_RELEVANCE);
                     topIsOutside = features.length > 0 && !isPointInGTA(features[0].center[0], features[0].center[1]);
 
                     mapboxSuggestions=features
@@ -115,9 +135,30 @@ export default function StartingPointInput({onLocationSelect}){
                 }else{
                     hadApiError=true;
                 }
+                if (poiResult.status === 'fulfilled' && poiResult.value.ok) {
+                    const poiData = await poiResult.value.json();
+                    poiSuggestions = (poiData.features || [])
+                        .filter(f =>
+                            matchesQuery(inputValue, `${f.properties.name} ${f.properties.full_address ?? ''}`) &&
+                            isPointInGTA(...f.geometry.coordinates))
+                        .map(f => {
+                            const { name, full_address, mapbox_id } = f.properties;
+                            // An exact GTA place name overrides an outside address match
+                            if (normalize(name) === normalize(inputValue)) topIsOutside = false;
+                            return {
+                                id: mapbox_id,
+                                name: full_address ? `${name}, ${full_address}` : name,
+                                type: 'poi',
+                                lat: f.geometry.coordinates[1],
+                                lon: f.geometry.coordinates[0]
+                            };
+                        });
+                } else {
+                    hadApiError = true;
+                }
                 if(ignore) return;
-                const combined = [...stopSuggestions, ...mapboxSuggestions];
-                setSuggestions(combined);
+                const combined = [...poiSuggestions,...stopSuggestions, ...mapboxSuggestions];
+                setSuggestions(topIsOutside ? [] :combined);
                 if(topIsOutside){
                     setError('Location is outside the GTA. FairFare only covers the GTA.');
                 }else if(combined.length === 0){
@@ -129,9 +170,8 @@ export default function StartingPointInput({onLocationSelect}){
                         setError('Location not found.')
                     }
                 }
-            }catch(err){
+            }catch{
                 if(!ignore){ 
-                    console.error('Geocoding error:', err);
                     setError('An error occurred while searching.');
                     }
             }finally{
@@ -153,10 +193,9 @@ export default function StartingPointInput({onLocationSelect}){
     };
     return(
         <div className="starting-point-container">
-            <label htmlFor="starting-point">Starting Point</label>
             <input id="starting-point" type="text" value={inputValue} onChange={handleInputChange} placeholder="Enter an address or stop name" autoComplete="off"/>
             {isLoading && <p className="status-message">Searching...</p>}
-            {error && <p className="message error">X {error}</p>}
+            {error && <p className="message error">✖ {error}</p>}            
             {suggestions.length>0 && (
                 <ul className="suggestions-list">
                     {suggestions.map((place)=>(
