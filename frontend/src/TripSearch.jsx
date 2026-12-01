@@ -8,22 +8,53 @@ import './TripSearch.css'
 
 export default function TripSearch() {
   // The chosen starting point is kept here so the Search button (R15) can use it.
-  const [, setStartingPoint] = useState(null)
+  const [startingPoint, setStartingPoint] = useState(null)
   // The chosen destination is kept here for the "To" field (#63).
-  const [, setDestinationPoint] = useState(null)
+  const [destinationPoint, setDestinationPoint] = useState(null)
+  const[error, setError] =  useState('')
+  const[isSearching, setIsSearching] = useState(false)
+
+  function handleSearch(event){
+    event.preventDefault()
+    setError('')
+    if(!destinationPoint){
+      setError('Enter a destination')
+      return
+    }
+    if(startingPoint && startingPoint.id === destinationPoint.id){
+      setError("Start and destination can't be the same")
+      return
+    }
+    setIsSearching(true)
+    console.log('Searching trip from', startingPoint,'to', destinationPoint)
+
+    setTimeout(()=> setIsSearching(false), 1000)
+  }
 
   return (
     <div className="trip-search">
       <h2>Find your trip</h2>
 
-      <form onSubmit={(event) => event.preventDefault()}>
-        <StartingPointInput onLocationSelect={setStartingPoint} />
+      <form onSubmit={handleSearch}>
+        <StartingPointInput 
+        onLocationSelect={(place) =>{
+          setStartingPoint(place)
+          setError('')
+        }} />
         <StartingPointInput
           id="destination-point"
           label="To"
           ariaLabel="To"
-          onLocationSelect={setDestinationPoint}
+          placeholder = "Enter a destination"
+          onLocationSelect={(place)=>{
+            setDestinationPoint(place)
+            setError('')
+          }}
         />
+        {error && <p className='message error' role="alert">✖ {error}</p>}
+        <button type="submit" disabled={isSearching}>
+          {isSearching ? 'Searching..': 'Search'}
+        </button>
       </form>
     </div>
   )
