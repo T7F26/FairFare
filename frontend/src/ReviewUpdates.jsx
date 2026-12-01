@@ -251,7 +251,7 @@ export default function ReviewUpdates({ onBackToImport }) {
                       key={`${change.agency_id}-${change.fare_id}`}
                     >
                       <td className="fare-id">{change.fare_id}</td>
-                      <td>{displayName(change.rider_category_name) || 'Unknown'}</td>
+                      <td>{displayName(change.rider_category_name) || 'Adult'}</td>
                       <td>{agencyName || '—'}</td>
 
                       <td>

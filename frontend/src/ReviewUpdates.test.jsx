@@ -76,7 +76,7 @@ describe('Review Updates before approval', () => {
     expect(fareDetails).toEqual([
       [adultFare.fare_id, 'Adult', 'MiWay', '$3.10', '$3.50'],
       [youthFare.fare_id, 'Youth', 'MiWay', '—', '$0.00'],
-      ['miway_senior', 'Unknown', 'MiWay', '$2.00', '—'],
+      ['miway_senior', 'Adult', 'MiWay', '$2.00', '—'],
     ])
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -84,6 +84,12 @@ describe('Review Updates before approval', () => {
     const request = new Request(input, options)
     expect(new URL(request.url).pathname).toMatch(/\/api\/admin\/fare-changes$/)
     expect(request.method).toBe('GET')
+  })
+
+  it.each([null, '', '   '])('uses Adult for a blank rider category (%j)', async (category) => {
+    await renderFareChanges([{ ...youthFare, rider_category_name: category }])
+
+    expect(screen.getByRole('cell', { name: 'Adult', exact: true })).toBeInTheDocument()
   })
 
   it('shows the empty state when the pending import has no fare changes', async () => {

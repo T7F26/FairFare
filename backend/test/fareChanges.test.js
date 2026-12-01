@@ -35,7 +35,7 @@ test("fare changes for the pending agency are returned in the Review Updates for
     changes: [
       { fare_id: "miway_A", new_price: "3.50", old_price: "3.10", currency_type: "CAD", transfer_duration: "7200", changed_type: "Price changed" },
       { fare_id: "miway_B", new_price: null, old_price: "2.00", currency_type: null, transfer_duration: null, changed_type: "Fare removed" },
-      { fare_id: "miway_C", new_price: "4.00", old_price: null, currency_type: "CAD", transfer_duration: null, changed_type: "New fare" },
+      { fare_id: "miway_senior", new_price: "4.00", old_price: null, currency_type: "CAD", transfer_duration: null, changed_type: "New fare" },
     ],
   });
   const result = await listFareChanges();
@@ -59,6 +59,8 @@ test("fare changes for the pending agency are returned in the Review Updates for
   assert.equal(result.changes[2].old_price, null);
   assert.equal(result.changes[2].changed_type, "New fare");
   assert.equal(result.changes[2].status, "waiting");
+  // The API leaves the category absent. Review Updates owns the display fallback.
+  assert.ok(result.changes.every((change) => !Object.hasOwn(change, "rider_category_name")));
 });
 
 test("a pending upload with no fare changes returns an empty list", async (t) => {
