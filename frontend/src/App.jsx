@@ -44,7 +44,7 @@ function App() {
       </nav>
 
       {screen === 'import' && <ImportData />}
-      {screen === 'review' && <ReviewUpdates />}
+      {screen === 'review' && <ReviewUpdates onBackToImport={() => setScreen('import')} />}
       {screen === 'categories' && <RiderCategories />}
     </>
   )

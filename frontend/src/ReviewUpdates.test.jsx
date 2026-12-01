@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@testing-library/jest-dom/vitest'
+import App from './App.jsx'
 import ReviewUpdates from './ReviewUpdates.jsx'
 
 const fetchMock = vi.fn()
@@ -21,13 +22,19 @@ const youthFare = {
   status: 'waiting',
 }
 
-function fareChangesResponse(changes) {
+function fareChangesResponse(changes, metadata = {}) {
   return Response.json({
     agencyId: 'miway',
-    uploadedAt: '2026-11-20T18:00:00.000Z',
+    agencyName: 'MiWay',
+    uploadedAt: '2026-11-04T02:30:00.000Z',
+    ...metadata,
     count: changes.length,
     changes,
   })
+}
+
+function noPendingImportResponse() {
+  return fareChangesResponse([], { agencyId: null, agencyName: null, uploadedAt: null })
 }
 
 async function renderFareChanges(changes) {
@@ -47,29 +54,29 @@ afterEach(() => {
 
 describe('Review Updates before approval', () => {
   it('loads multiple pending changes with a single read-only request', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({
-      agencyId: 'miway',
-      uploadedAt: '2026-11-20T18:00:00.000Z',
-      count: 3,
-      changes: [
-        { fare_id: 'miway_adult', agency_id: 'miway', old_price: '3.10', new_price: '3.50' },
-        { fare_id: 'miway_child', agency_id: 'miway', old_price: null, new_price: '0.00' },
-        { fare_id: 'miway_legacy', agency_id: 'miway', old_price: '2.00', new_price: null },
-      ],
-    }))
+    fetchMock.mockResolvedValueOnce(fareChangesResponse([
+      { ...adultFare, rider_category_name: 'Adult' },
+      { ...youthFare, old_price: null, new_price: '0.00', rider_category_name: 'Youth' },
+      { fare_id: 'miway_senior', agency_id: 'miway', old_price: '2.00', new_price: null },
+    ]))
 
     render(<ReviewUpdates />)
     expect(screen.getByText('Loading fare changes…')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Review updates' })).toBeInTheDocument()
     expect(screen.queryByText('No fare changes in this import.')).not.toBeInTheDocument()
 
     const table = await screen.findByRole('table')
+    // An upload shortly after UTC midnight still belongs to the previous Toronto date.
+    expect(screen.getByRole('heading', { name: 'Review updates – MiWay (imported Nov 3, 2026)' })).toBeInTheDocument()
+    const headers = within(table).getAllByRole('columnheader').map((header) => header.textContent)
+    expect(headers.slice(0, 2)).toEqual(['Fare', 'Rider category'])
+
     const rows = within(table).getAllByRole('row').slice(1)
-    // Approval may add columns. Verify the four fare details without constraining those controls.
-    const fareDetails = rows.map((row) => within(row).getAllByRole('cell').slice(0, 4).map((cell) => cell.textContent))
+    const fareDetails = rows.map((row) => within(row).getAllByRole('cell').slice(0, 5).map((cell) => cell.textContent))
     expect(fareDetails).toEqual([
-      ['miway_adult', 'miway', '$3.10', '$3.50'],
-      ['miway_child', 'miway', '—', '$0.00'],
-      ['miway_legacy', 'miway', '$2.00', '—'],
+      [adultFare.fare_id, 'Adult', 'MiWay', '$3.10', '$3.50'],
+      [youthFare.fare_id, 'Youth', 'MiWay', '—', '$0.00'],
+      ['miway_senior', 'Unknown', 'MiWay', '$2.00', '—'],
     ])
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -80,18 +87,51 @@ describe('Review Updates before approval', () => {
   })
 
   it('shows the empty state when the pending import has no fare changes', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({
-      agencyId: 'miway',
-      uploadedAt: '2026-11-20T18:00:00.000Z',
-      count: 0,
-      changes: [],
-    }))
+    fetchMock.mockResolvedValueOnce(fareChangesResponse([]))
 
     render(<ReviewUpdates />)
 
     expect(await screen.findByText('No fare changes in this import.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByText('Loading fare changes…')).not.toBeInTheDocument()
+  })
+
+  it('shows a separate state when there is no pending import', async () => {
+    fetchMock.mockResolvedValueOnce(noPendingImportResponse())
+
+    render(<ReviewUpdates />)
+
+    expect(await screen.findByText('No pending import to review.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Review updates' })).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [{ agencyName: null }, 'Review updates'],
+    [{ agencyId: 'brampton_transit', agencyName: 'Brampton Transit', uploadedAt: null }, 'Review updates – Brampton Transit'],
+    [{ uploadedAt: 'invalid' }, 'Review updates – MiWay'],
+  ])('handles missing or invalid import metadata %#', async (metadata, heading) => {
+    fetchMock.mockResolvedValueOnce(fareChangesResponse([], metadata))
+
+    render(<ReviewUpdates />)
+
+    expect(await screen.findByText('No fare changes in this import.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: heading, exact: true })).toBeInTheDocument()
+  })
+
+  it('returns to Import Data from the Review Updates screen', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockResolvedValueOnce(noPendingImportResponse())
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Admin' }))
+    expect(screen.getByRole('heading', { name: 'Import Agency Data' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Review Updates' }))
+    expect(await screen.findByText('No pending import to review.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '← Back to Import Data' }))
+
+    expect(screen.getByRole('heading', { name: 'Import Agency Data' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Review updates' })).not.toBeInTheDocument()
   })
 
   it.each([
@@ -227,11 +267,11 @@ describe('Publish approved changes (Issue #34)', () => {
     await renderFareChanges(changes)
     fetchMock
       .mockResolvedValueOnce(Response.json({ agencyId: 'miway', published_count: count }))
-      .mockResolvedValueOnce(fareChangesResponse([]))
+      .mockResolvedValueOnce(noPendingImportResponse())
 
     await user.click(screen.getByRole('button', { name: publishButtonName }))
 
-    expect(await screen.findByText('No fare changes in this import.')).toBeInTheDocument()
+    expect(await screen.findByText('No pending import to review.')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(message)
     expect(fetchMock).toHaveBeenCalledTimes(3)
     const [initial, publish, refresh] = fetchMock.mock.calls.map((call) => new Request(...call))
@@ -279,11 +319,11 @@ describe('Publish approved changes (Issue #34)', () => {
     await renderFareChanges([approvedAdultFare])
     fetchMock
       .mockImplementationOnce(respond)
-      .mockResolvedValueOnce(fareChangesResponse([]))
+      .mockResolvedValueOnce(noPendingImportResponse())
 
     await user.click(screen.getByRole('button', { name: publishButtonName }))
 
-    expect(await screen.findByText('No fare changes in this import.')).toBeInTheDocument()
+    expect(await screen.findByText('No pending import to review.')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Could not confirm how many changes were published.')
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
@@ -358,17 +398,17 @@ describe('Publish approved changes (Issue #34)', () => {
       .mockReturnValueOnce(earlierLoad.promise)
       .mockResolvedValueOnce(fareChangesResponse([approvedAdultFare]))
       .mockResolvedValueOnce(Response.json({ published_count: 1 }))
-      .mockResolvedValueOnce(fareChangesResponse([]))
+      .mockResolvedValueOnce(noPendingImportResponse())
 
     render(<StrictMode><ReviewUpdates /></StrictMode>)
     await user.click(await screen.findByRole('button', { name: publishButtonName }))
-    expect(await screen.findByText('No fare changes in this import.')).toBeInTheDocument()
+    expect(await screen.findByText('No pending import to review.')).toBeInTheDocument()
 
     await act(async () => {
       earlierLoad.resolve(fareChangesResponse([approvedAdultFare]))
     })
 
-    expect(screen.getByText('No fare changes in this import.')).toBeInTheDocument()
+    expect(screen.getByText('No pending import to review.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('1 change published')
   })

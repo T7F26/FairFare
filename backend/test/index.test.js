@@ -89,6 +89,7 @@ test("POST /api/admin/import - no agency chosen", async () => {
 
 function mockFareReviewDatabase(t) {
   const agencyId = "miway";
+  const agencyName = "MiWay";
   const uploadedAt = "2026-11-20T18:00:00.000Z";
   const publishedFare = {
     fare_id: "miway_adult", agency_id: agencyId, price: "3.10", currency_type: "CAD",
@@ -106,9 +107,10 @@ function mockFareReviewDatabase(t) {
   // Allow only reads and approval status writes, so any publication query fails the test.
   const query = t.mock.method(pool, "query", async (sql, parameters = []) => {
     const statement = sql.trim().replace(/\s+/g, " ");
-    if (statement === "SELECT agency_id, uploaded_at FROM pending_import WHERE id = 1") {
+    if (statement === "SELECT pi.agency_id, a.agency_name, pi.uploaded_at FROM pending_import pi "
+      + "LEFT JOIN agencies a ON a.agency_id = pi.agency_id WHERE pi.id = 1") {
       assert.deepStrictEqual(parameters, []);
-      return { rowCount: 1, rows: [{ agency_id: agencyId, uploaded_at: uploadedAt }] };
+      return { rowCount: 1, rows: [{ agency_id: agencyId, agency_name: agencyName, uploaded_at: uploadedAt }] };
     }
     if (statement === "SELECT 1 FROM compare_fares($1) WHERE fare_id = $2") {
       assert.deepStrictEqual(parameters, [agencyId, pendingFare.fare_id]);
@@ -141,18 +143,18 @@ function mockFareReviewDatabase(t) {
   const connect = t.mock.method(pool, "connect", async () => {
     assert.fail("Unexpected database client during fare review");
   });
-  return { agencyId, uploadedAt, publishedFare, pendingFare, query, connect, statusWrites };
+  return { agencyId, agencyName, uploadedAt, publishedFare, pendingFare, query, connect, statusWrites };
 }
 
 test("reviewing a pending fare displays the new price without changing the published fare read", async (t) => {
-  const { agencyId, uploadedAt, publishedFare, pendingFare, query, connect, statusWrites } = mockFareReviewDatabase(t);
+  const { agencyId, agencyName, uploadedAt, publishedFare, pendingFare, query, connect, statusWrites } = mockFareReviewDatabase(t);
   const beforeReview = await listPublishedFares(agencyId);
   const response = await request(app).get("/api/admin/fare-changes");
   const afterReview = await listPublishedFares(agencyId);
 
   assert.strictEqual(response.status, 200);
   assert.deepStrictEqual(response.body, {
-    agencyId, uploadedAt, count: 1, changes: [{ ...pendingFare, agency_id: agencyId, status: "waiting" }],
+    agencyId, agencyName, uploadedAt, count: 1, changes: [{ ...pendingFare, agency_id: agencyId, status: "waiting" }],
   });
   assert.deepStrictEqual(beforeReview, [publishedFare]);
   assert.deepStrictEqual(afterReview, [publishedFare]);

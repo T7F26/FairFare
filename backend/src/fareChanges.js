@@ -5,13 +5,17 @@ const VALID_STATUSES = new Set(["approved", "waiting"]);
 
 async function getActivePendingImport() {
   const pending = await pool.query(
-    "SELECT agency_id, uploaded_at FROM pending_import WHERE id = 1"
+    `SELECT pi.agency_id, a.agency_name, pi.uploaded_at
+     FROM pending_import pi
+     LEFT JOIN agencies a ON a.agency_id = pi.agency_id
+     WHERE pi.id = 1`
   );
   if (pending.rowCount === 0) {
     return null;
   }
   return {
     agencyId: pending.rows[0].agency_id,
+    agencyName: pending.rows[0].agency_name ?? null,
     uploadedAt: pending.rows[0].uploaded_at,
   };
 }
@@ -24,10 +28,10 @@ async function listFareChanges() {
   const pending = await getActivePendingImport();
 
   if (!pending) {
-    return { agencyId: null, uploadedAt: null, count: 0, changes: [] };
+    return { agencyId: null, agencyName: null, uploadedAt: null, count: 0, changes: [] };
   }
 
-  const { agencyId, uploadedAt } = pending;
+  const { agencyId, agencyName, uploadedAt } = pending;
   const result = await pool.query(
     `SELECT
        cf.fare_id,
@@ -55,7 +59,7 @@ async function listFareChanges() {
     status: row.status || "waiting",
   }));
 
-  return { agencyId, uploadedAt, count: changes.length, changes };
+  return { agencyId, agencyName, uploadedAt, count: changes.length, changes };
 }
 
 async function areAllFareChangesApproved(agencyId) {

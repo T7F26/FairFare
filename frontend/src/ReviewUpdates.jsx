@@ -10,6 +10,26 @@ import './ReviewUpdates.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 const CHANGES_URL = `${API_URL}/api/admin/fare-changes`
+const importDateFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Toronto',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+})
+
+function displayName(value) {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function reviewTitle(agencyName, uploadedAt) {
+  if (!agencyName) return 'Review updates'
+
+  const date = typeof uploadedAt === 'string' ? new Date(uploadedAt) : null
+  const agencyTitle = `Review updates – ${agencyName}`
+  return date && Number.isFinite(date.getTime())
+    ? `${agencyTitle} (imported ${importDateFormat.format(date)})`
+    : agencyTitle
+}
 
 // Shows a price like $3.50, or a dash when there is no old price.
 function formatPrice(price) {
@@ -33,8 +53,9 @@ async function saveStatus(fareId, status) {
   }
 }
 
-export default function ReviewUpdates() {
+export default function ReviewUpdates({ onBackToImport }) {
   const [changes, setChanges] = useState([])
+  const [pendingImport, setPendingImport] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [statuses, setStatuses] = useState({})
@@ -58,12 +79,14 @@ export default function ReviewUpdates() {
         // An older load must not restore fares after the publish refresh.
         if (loadVersion !== latestLoad.current) return
 
-        const list = Array.isArray(data) ? data : data.changes || []
+        const list = Array.isArray(data) ? data : data?.changes || []
+        const { agencyId, agencyName, uploadedAt } = data || {}
         const nextStatuses = Object.fromEntries(
           list.map((change) => [change.fare_id, change.status || 'waiting'])
         )
 
         setChanges(list)
+        setPendingImport({ agencyId, agencyName, uploadedAt })
         setStatuses(nextStatuses)
         setError('')
       })
@@ -129,6 +152,8 @@ export default function ReviewUpdates() {
     (change) => statuses[change.fare_id] === 'approved'
   ).length
   const savingStatus = Object.values(savingIds).some(Boolean)
+  const agencyName = displayName(pendingImport?.agencyName)
+  const hasChanges = !loading && !error && changes.length > 0
 
   async function handlePublish() {
     if (publishInFlight.current || savingStatus) return
@@ -167,7 +192,7 @@ export default function ReviewUpdates() {
 
   return (
     <div className="review-updates">
-      <h2>Review Updates</h2>
+      <h2>{reviewTitle(error ? '' : agencyName, pendingImport?.uploadedAt)}</h2>
 
       {/* Task #29: Confirmation message */}
       {confirmation && (
@@ -188,94 +213,100 @@ export default function ReviewUpdates() {
 
       {!loading && !error && changes.length === 0 && (
         <p className="message">
-          No fare changes in this import.
+          {pendingImport?.agencyId === null
+            ? 'No pending import to review.'
+            : 'No fare changes in this import.'}
         </p>
       )}
 
-      {!loading && !error && changes.length > 0 && (
+      {hasChanges && (
         <>
           <p className="summary">
             {approvedCount} of {changes.length} changes approved
           </p>
 
-          <table>
-            <thead>
-              <tr>
-                <th>Fare</th>
-                <th>Agency</th>
-                <th>Old price</th>
-                <th>New price</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
+          <div className="fare-table">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Fare</th>
+                  <th scope="col">Rider category</th>
+                  <th scope="col">Agency</th>
+                  <th scope="col">Old price</th>
+                  <th scope="col">New price</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
 
-            <tbody>
-              {changes.map((change) => {
-                const approved =
-                  statuses[change.fare_id] === 'approved'
+              <tbody>
+                {changes.map((change) => {
+                  const approved =
+                    statuses[change.fare_id] === 'approved'
 
-                const saving = !!savingIds[change.fare_id]
+                  const saving = !!savingIds[change.fare_id]
 
-                return (
-                  <tr
-                    key={`${change.agency_id}-${change.fare_id}`}
-                  >
-                    <td>{change.fare_id}</td>
-                    <td>{change.agency_id}</td>
-
-                    <td>
-                      {formatPrice(change.old_price)}
-                    </td>
-
-                    <td className="new-price">
-                      {formatPrice(change.new_price)}
-                    </td>
-
-                    <td
-                      className={
-                        approved ? 'status approved' : 'status'
-                      }
+                  return (
+                    <tr
+                      key={`${change.agency_id}-${change.fare_id}`}
                     >
-                      {approved
-                        ? 'Approved'
-                        : 'Waiting for review'}
-                    </td>
+                      <td className="fare-id">{change.fare_id}</td>
+                      <td>{displayName(change.rider_category_name) || 'Unknown'}</td>
+                      <td>{agencyName || '—'}</td>
 
-                    <td>
-                      {approved ? (
-                        <button
-                          type="button"
-                          disabled={saving || publishing}
-                          onClick={() =>
-                            changeStatus(
-                              change.fare_id,
-                              'waiting'
-                            )
-                          }
-                        >
-                          {saving ? 'Saving...' : 'Undo'}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={saving || publishing}
-                          onClick={() =>
-                            changeStatus(
-                              change.fare_id,
-                              'approved'
-                            )
-                          }
-                        >
-                          {saving ? 'Saving...' : 'Approve'}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+                      <td>
+                        {formatPrice(change.old_price)}
+                      </td>
+
+                      <td className="new-price">
+                        {formatPrice(change.new_price)}
+                      </td>
+
+                      <td
+                        className={
+                          approved ? 'status approved' : 'status'
+                        }
+                      >
+                        {approved
+                          ? 'Approved'
+                          : 'Waiting for review'}
+                      </td>
+
+                      <td>
+                        {approved ? (
+                          <button
+                            type="button"
+                            disabled={saving || publishing}
+                            onClick={() =>
+                              changeStatus(
+                                change.fare_id,
+                                'waiting'
+                              )
+                            }
+                          >
+                            {saving ? 'Saving...' : 'Undo'}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={saving || publishing}
+                            onClick={() =>
+                              changeStatus(
+                                change.fare_id,
+                                'approved'
+                              )
+                            }
+                          >
+                            {saving ? 'Saving...' : 'Approve'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
 
           {saveError && (
             <p role="alert" className="message error">
@@ -287,9 +318,17 @@ export default function ReviewUpdates() {
             Riders keep seeing the old fares until the changes
             are published.
           </p>
+        </>
+      )}
 
-          {/* Task #32: Publish button */}
-          <div className="publish-section">
+      {(onBackToImport || hasChanges) && (
+        <div className="review-actions">
+          {onBackToImport && (
+            <button type="button" onClick={onBackToImport}>
+              ← Back to Import Data
+            </button>
+          )}
+          {hasChanges && (
             <button
               type="button"
               className="publish-button"
@@ -298,8 +337,8 @@ export default function ReviewUpdates() {
             >
               {publishing ? 'Publishing…' : 'Publish approved changes'}
             </button>
-          </div>
-        </>
+          )}
+        </div>
       )}
       {publishFeedback && <PublishFeedback {...publishFeedback} />}
     </div>
