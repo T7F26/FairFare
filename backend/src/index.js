@@ -288,7 +288,7 @@ app.get("/api/stops/search", async(req,res)=>{
 app.post("/api/search/routes", async(req,res)=>{
   try {
     const{start_lat, start_lon, end_lat, end_lon, departure_time, travel_date} = req.body;
-    const searchDate = travel_date || new Date().toISOString().split('T')[0];
+    const searchDate = travel_date || new Date().toLocaleDateString('en-CA'); 
     if(!start_lat || !start_lon || !end_lat || !end_lon || !departure_time) {
       return res.status(400).json({code:"MISSING_FIELDS", message:"Start, destination, and time are required."});
     }

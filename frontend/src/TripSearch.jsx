@@ -16,7 +16,7 @@ export default function TripSearch() {
   const [departureTime, setDepartureTime] = useState('08:00')
   const[error, setError] =  useState('')
   const[isSearching, setIsSearching] = useState(false)
-  const [results, setResults] = useState([])
+  const [ ,setResults] = useState([])
   async function handleSearch(event){
     event.preventDefault()
     setError('')
@@ -34,7 +34,7 @@ export default function TripSearch() {
     }
     setIsSearching(true)
     try{
-      const today = new Date().toISOString().split('T')[0]
+      const today = new Date().toLocaleDateString('en-CA'); 
       const response = await fetch(`${API_URL}/api/search/routes`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},

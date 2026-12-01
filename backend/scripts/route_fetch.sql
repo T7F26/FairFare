@@ -39,8 +39,8 @@ begin
     join nearest_starts ss on st1.stop_id = ss.stop_id
     join nearest_ends es on st2.stop_id = es.stop_id
     where st1.stop_sequence < st2.stop_sequence
-    and st1.departure_time::time >= req_time::time
-    and st1.departure_time::time <= (req_time::time + interval '60 minutes')
+    and st1.departure_time::interval >= req_time::interval
+    and st1.departure_time::interval <= (req_time::interval + interval '60 minutes')
     and t.service_id in (select service_id from active_services)
     order by st1.departure_time asc limit 3;
         return query
@@ -75,7 +75,7 @@ begin
     join trips t1 on t1.trip_id = st_a1.trip_id 
     join routes r1 on r1.route_id = t1.route_id 
     join stops s_a on s_a.stop_id = st_a2.stop_id
-    join stops s_b on (s_a.stop_lat - s_b.stop_lat)^2 + (s_a.stop_lon - s_b.stop_lon)^2 < 0.0002
+    join stops s_b on (s_a.stop_lat - s_b.stop_lat)^2 + (s_a.stop_lon - s_b.stop_lon)^2 < 0.0001
     join stop_times st_b1 on st_b1.stop_id = s_b.stop_id 
     join stop_times st_b2 on st_b1.trip_id = st_b2.trip_id and st_b1.stop_sequence < st_b2.stop_sequence 
     join trips t2 on t2.trip_id = st_b1.trip_id 
@@ -84,11 +84,11 @@ begin
     join stops s_transfer on s_transfer.stop_id = st_a2.stop_id
     join nearest_starts ss on st_a1.stop_id = ss.stop_id
     join nearest_ends es on st_b2.stop_id = es.stop_id
-    where st_a1.departure_time::time >= req_time::time 
-    and st_a1.departure_time::time <= (req_time::time + interval '60 minutes')
-    and st_b1.departure_time::time >= st_a2.arrival_time::time 
-    and st_b1.departure_time::time <= (st_a2.arrival_time::time + interval '60 minutes')
-    and t1.trip_id != t2.trip_id
+    where st_a1.departure_time::interval >= req_time::interval 
+    and st_a1.departure_time::interval <= (req_time::interval + interval '60 minutes')
+    and st_b1.departure_time::interval >= st_a2.arrival_time::interval 
+    and st_b1.departure_time::interval <= (st_a2.arrival_time::interval + interval '60 minutes')
+    and (r1.agency_id, r1.route_id) <> (r2.agency_id, r2.route_id)
     and t1.service_id in (select service_id from active_services)
     and t2.service_id in (select service_id from active_services)
     order by st_a1.departure_time asc 
