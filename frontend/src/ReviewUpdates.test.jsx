@@ -27,6 +27,7 @@ function fareChangesResponse(changes, metadata = {}) {
     agencyId: 'miway',
     agencyName: 'MiWay',
     uploadedAt: '2026-11-04T02:30:00.000Z',
+    fareSnapshotComplete: true,
     ...metadata,
     count: changes.length,
     changes,
@@ -34,7 +35,9 @@ function fareChangesResponse(changes, metadata = {}) {
 }
 
 function noPendingImportResponse() {
-  return fareChangesResponse([], { agencyId: null, agencyName: null, uploadedAt: null })
+  return fareChangesResponse([], {
+    agencyId: null, agencyName: null, uploadedAt: null, fareSnapshotComplete: null,
+  })
 }
 
 async function renderFareChanges(changes) {
@@ -100,6 +103,22 @@ describe('Review Updates before approval', () => {
     expect(await screen.findByText('No fare changes in this import.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByText('Loading fare changes…')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['an empty list', []],
+    ['a stale approved removal', [{ ...adultFare, changed_type: 'Fare removed', new_price: null, status: 'approved' }]],
+  ])('warns about missing fare data and hides %s', async (_case, changes) => {
+    fetchMock.mockResolvedValueOnce(fareChangesResponse(changes, { fareSnapshotComplete: false }))
+
+    render(<ReviewUpdates onBackToImport={vi.fn()} />)
+
+    expect(await screen.findByText('This file has no fare data, so fares were not changed.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Review updates – MiWay (imported Nov 3, 2026)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '← Back to Import Data' })).toBeEnabled()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /publish/i })).not.toBeInTheDocument()
+    expect(screen.queryByText('No fare changes in this import.')).not.toBeInTheDocument()
   })
 
   it('shows a separate state when there is no pending import', async () => {

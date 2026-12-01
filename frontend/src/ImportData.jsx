@@ -3,6 +3,7 @@
 // Task #11: upload error messages
 
 import { useState } from 'react'
+import NoFareDataNotice from './NoFareDataNotice.jsx'
 import './ImportData.css'
 
 const AGENCIES = [
@@ -48,13 +49,13 @@ export default function ImportData() {
   const [agency, setAgency] = useState('')
   const [file, setFile] = useState(null)
   const [error, setError] = useState('')
-  const [recordsImported, setRecordsImported] = useState(null)
+  const [uploadResult, setUploadResult] = useState(null)
   const [uploading, setUploading] = useState(false)
 
   async function handleUpload(event) {
     event.preventDefault()
     setError('')
-    setRecordsImported(null)
+    setUploadResult(null)
 
     const problem = checkBeforeUpload(agency, file)
     if (problem) {
@@ -72,7 +73,10 @@ export default function ImportData() {
       const data = await response.json().catch(() => ({}))
 
       if (response.ok) {
-        setRecordsImported(totalRecords(data))
+        setUploadResult({
+          recordsImported: totalRecords(data),
+          fareSnapshotComplete: data.fareSnapshotComplete,
+        })
       } else {
         setError(ERROR_MESSAGES[data.code] || 'File could not be read. The old data was kept.')
       }
@@ -114,10 +118,16 @@ export default function ImportData() {
 
       {error && <p className="message error">✖ {error}</p>}
 
-      {recordsImported !== null && (
-        <p className="message success">
-          ✔ {recordsImported} records imported. The changes are waiting in Review Updates.
-        </p>
+      {uploadResult && (
+        <>
+          <p className="message success">
+            ✔ {uploadResult.recordsImported}{' '}
+            {uploadResult.fareSnapshotComplete === false
+              ? 'schedule records staged.'
+              : 'records imported. The changes are waiting in Review Updates.'}
+          </p>
+          {uploadResult.fareSnapshotComplete === false && <NoFareDataNotice />}
+        </>
       )}
     </div>
   )

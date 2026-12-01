@@ -15,17 +15,12 @@ function mockDb(t, { pending, changes = [], failOn } = {}) {
       throw new Error("Database query failed");
     }
 
-    if (normalized.includes("FROM pending_import")) {
-      return pending
-        ? { rowCount: 1, rows: [pending] }
-        : { rowCount: 0, rows: [] };
-    }
-
-    if (normalized.includes("FROM compare_fares($1)")) {
-      return { rowCount: changes.length, rows: changes };
-    }
-
-    assert.fail(`Unexpected SQL query: ${normalized}`);
+    assert.match(normalized, /FROM pending_import/);
+    assert.match(normalized, /compare_fares\(pi\.agency_id\)/);
+    if (!pending) return { rows: [] };
+    // LEFT JOIN preserves the pending metadata even when comparison returns zero fares.
+    const fareRows = changes.length ? changes : [{ fare_id: null }];
+    return { rows: fareRows.map((row) => ({ ...pending, ...row })) };
   });
   return calls;
 }
@@ -33,7 +28,7 @@ function mockDb(t, { pending, changes = [], failOn } = {}) {
 test("listFareChanges returns expected fare comparison rows for an agency", async (t) => {
   const uploadedAt = "2026-11-20T18:00:00.000Z";
   const calls = mockDb(t, {
-    pending: { agency_id: "ttc", uploaded_at: uploadedAt },
+    pending: { agency_id: "ttc", uploaded_at: uploadedAt, fare_snapshot_complete: true },
     changes: [
       {
         fare_id: "TTC_101",
@@ -48,9 +43,9 @@ test("listFareChanges returns expected fare comparison rows for an agency", asyn
 
   const result = await listFareChanges();
 
-  assert.equal(calls.length, 2);
-  assert.deepEqual(calls[1].parameters, ["ttc"]);
+  assert.equal(calls.length, 1);
   assert.equal(result.agencyId, "ttc");
+  assert.equal(result.fareSnapshotComplete, true);
   assert.equal(result.uploadedAt, uploadedAt);
   assert.equal(result.count, 1);
   assert.deepEqual(result.changes[0], {
@@ -68,7 +63,7 @@ test("listFareChanges returns expected fare comparison rows for an agency", asyn
 test("listFareChanges returns no rows when there are no fare changes", async (t) => {
   const uploadedAt = "2026-11-20T18:00:00.000Z";
   mockDb(t, {
-    pending: { agency_id: "ttc", uploaded_at: uploadedAt },
+    pending: { agency_id: "ttc", uploaded_at: uploadedAt, fare_snapshot_complete: true },
     changes: [],
   });
 
@@ -76,6 +71,7 @@ test("listFareChanges returns no rows when there are no fare changes", async (t)
 
   assert.equal(result.agencyId, "ttc");
   assert.equal(result.uploadedAt, uploadedAt);
+  assert.equal(result.fareSnapshotComplete, true);
   assert.equal(result.count, 0);
   assert.deepEqual(result.changes, []);
 });
@@ -83,7 +79,7 @@ test("listFareChanges returns no rows when there are no fare changes", async (t)
 test("listFareChanges returns new and removed fare rows", async (t) => {
   const uploadedAt = "2026-11-20T18:00:00.000Z";
   mockDb(t, {
-    pending: { agency_id: "ttc", uploaded_at: uploadedAt },
+    pending: { agency_id: "ttc", uploaded_at: uploadedAt, fare_snapshot_complete: true },
     changes: [
       {
         fare_id: "TTC_201",
@@ -125,6 +121,7 @@ test("listFareChanges returns empty response when there is no pending import", a
     agencyId: null,
     agencyName: null,
     uploadedAt: null,
+    fareSnapshotComplete: null,
     count: 0,
     changes: [],
   });

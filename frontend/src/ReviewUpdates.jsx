@@ -5,6 +5,7 @@
 // Story A8 - Publish Approved Changes, task #32: Publish button
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import NoFareDataNotice from './NoFareDataNotice.jsx'
 import PublishFeedback from './PublishFeedback.jsx'
 import './ReviewUpdates.css'
 
@@ -80,13 +81,13 @@ export default function ReviewUpdates({ onBackToImport }) {
         if (loadVersion !== latestLoad.current) return
 
         const list = Array.isArray(data) ? data : data?.changes || []
-        const { agencyId, agencyName, uploadedAt } = data || {}
+        const { agencyId, agencyName, uploadedAt, fareSnapshotComplete } = data || {}
         const nextStatuses = Object.fromEntries(
           list.map((change) => [change.fare_id, change.status || 'waiting'])
         )
 
         setChanges(list)
-        setPendingImport({ agencyId, agencyName, uploadedAt })
+        setPendingImport({ agencyId, agencyName, uploadedAt, fareSnapshotComplete })
         setStatuses(nextStatuses)
         setError('')
       })
@@ -153,7 +154,8 @@ export default function ReviewUpdates({ onBackToImport }) {
   ).length
   const savingStatus = Object.values(savingIds).some(Boolean)
   const agencyName = displayName(pendingImport?.agencyName)
-  const hasChanges = !loading && !error && changes.length > 0
+  const noFareData = pendingImport?.agencyId != null && pendingImport.fareSnapshotComplete === false
+  const hasChanges = !loading && !error && !noFareData && changes.length > 0
 
   async function handlePublish() {
     if (publishInFlight.current || savingStatus) return
@@ -211,7 +213,9 @@ export default function ReviewUpdates({ onBackToImport }) {
         <p className="message error">✖ {error}</p>
       )}
 
-      {!loading && !error && changes.length === 0 && (
+      {!loading && !error && noFareData && <NoFareDataNotice />}
+
+      {!loading && !error && !noFareData && changes.length === 0 && (
         <p className="message">
           {pendingImport?.agencyId === null
             ? 'No pending import to review.'

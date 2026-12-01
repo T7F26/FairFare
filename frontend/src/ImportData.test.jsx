@@ -24,7 +24,7 @@ describe("ImportData Component", () =>{
     it("shows a success message and record count on valid upload", async() => {
     globalThis.fetch.mockResolvedValueOnce({
         ok:true,
-        json: async () => ({ valid: true, recordCounts: { "stops.txt": 10, "routes.txt": 5 } }),
+        json: async () => ({ valid: true, fareSnapshotComplete: true, recordCounts: { "stops.txt": 10, "routes.txt": 5 } }),
     });
     render(<ImportData/>);
     await userEvent.selectOptions(screen.getByLabelText(/Agency/i),"TTC");
@@ -34,6 +34,21 @@ describe("ImportData Component", () =>{
     await waitFor(()=> {
         expect(screen.getByText(/15 records imported/i)).toBeInTheDocument();
     });
+    expect(screen.queryByText("This file has no fare data, so fares were not changed.")).not.toBeInTheDocument();
+});
+it("confirms schedule staging and warns when the upload has no usable fares", async () => {
+    globalThis.fetch.mockResolvedValueOnce(Response.json({
+        recordsImported: 15, status: "pending_review", fareSnapshotComplete: false,
+    }));
+    render(<ImportData/>);
+    await userEvent.selectOptions(screen.getByLabelText(/Agency/i), "TTC");
+    const file = new File(["zipcontent"], "feed.zip", {type: "application/zip"});
+    await userEvent.upload(screen.getByLabelText(/GTFS file/i), file);
+    await userEvent.click(screen.getByRole("button", {name: /Upload/i}));
+
+    expect(await screen.findByText("This file has no fare data, so fares were not changed.")).toBeInTheDocument();
+    expect(screen.getByText(/15 schedule records staged/)).toBeInTheDocument();
+    expect(screen.queryByText(/changes are waiting in Review Updates/)).not.toBeInTheDocument();
 });
 it("shows the specific error message if the API rejects the file", async() => {
     globalThis.fetch.mockResolvedValueOnce({
