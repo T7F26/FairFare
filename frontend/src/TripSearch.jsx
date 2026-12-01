@@ -1,8 +1,6 @@
-// Trip Search screen (story R11 - Enter Starting Point)
-// Task #57: the rider's Trip Search screen with the "From" field.
-// Matches the prototype in the design document (Figure 155).
-// The From field uses Ajani's StartingPointInput (#56), which searches
-// addresses and stops and checks that the place is inside the GTA.
+// Trip Search screen (story R11 - Enter Starting Point & story R12 - Enter Destination)
+// Task #57: "From" field on Trip Search.
+// Task #63: "To" field on Trip Search reusing StartingPointInput.
 
 import { useState } from 'react'
 import StartingPointInput from './StartingPointInput.jsx'
@@ -11,6 +9,8 @@ import './TripSearch.css'
 export default function TripSearch() {
   // The chosen starting point is kept here so the Search button (R15) can use it.
   const [, setStartingPoint] = useState(null)
+  // The chosen destination is kept here for the "To" field (#63).
+  const [, setDestinationPoint] = useState(null)
 
   return (
     <div className="trip-search">
@@ -18,6 +18,12 @@ export default function TripSearch() {
 
       <form onSubmit={(event) => event.preventDefault()}>
         <StartingPointInput onLocationSelect={setStartingPoint} />
+        <StartingPointInput
+          id="destination-point"
+          label="To"
+          ariaLabel="To"
+          onLocationSelect={setDestinationPoint}
+        />
       </form>
     </div>
   )
