@@ -1,4 +1,4 @@
---this has to run BEFORE process_gtfs_records
+-- Run after pending_import.sql and load_gtfs_records.sql.
 create or replace function compare_fares(agency_prefix VARCHAR)
 returns table(
     fare_id varchar,
@@ -8,7 +8,16 @@ returns table(
     transfer_duration varchar,
     changed_type varchar
 ) as $$
-begin 
+begin
+    -- Schedule-only uploads cannot prove that a published fare was removed.
+    -- Also fail closed if an unlogged staging table was cleared by a restart.
+    if not exists (
+        select 1 from pending_import pi
+        where pi.id = 1 and pi.agency_id = agency_prefix and pi.fare_snapshot_complete
+    ) or not exists (select 1 from stage_fares) then
+        return;
+    end if;
+
     return query
     select coalesce(agency_prefix ||'_'|| s.fare_id,f.fare_id)::varchar as fare_id, 
     cast(s.price as numeric) as new_price, 
@@ -23,6 +32,4 @@ begin
     from stage_fares s full outer join (select * from fares where agency_id = agency_prefix) f on f.fare_id = agency_prefix ||'_'|| s.fare_id
     where f.fare_id is null or s.fare_id is null or cast(s.price as numeric)<>f.price;
 end;
-$$ language plpgsql;
-
---when the admin rejects a value run the function in delete_staged_fare.sql
+$$ language plpgsql stable;

@@ -50,6 +50,7 @@ test("POST /api/admin/import - valid GTFS upload is staged for review", async (t
   assert.strictEqual(response.status, 200);
   assert.strictEqual(response.body.valid, true);
   assert.strictEqual(response.body.status, "pending_review");
+  assert.strictEqual(response.body.fareSnapshotComplete, false);
   assert.strictEqual(response.body.recordsImported, 7);
   assert.strictEqual(response.body.recordCounts["stops.txt"], 2);
   assert.ok(queries.some((sql) => sql.startsWith("INSERT INTO stage_stops")));
@@ -101,38 +102,12 @@ function mockFareReviewDatabase(t) {
   };
   let status = "waiting";
   const statusWrites = [];
-  const comparisonSource = "FROM compare_fares($1) cf LEFT JOIN fare_change_statuses fcs "
-    + "ON fcs.agency_id = $1 AND fcs.fare_id = cf.fare_id";
-
-  // Allow only reads and approval status writes, so any publication query fails the test.
+  // Reviewing and approving must never publish fares.
   const query = t.mock.method(pool, "query", async (sql, parameters = []) => {
     const statement = sql.trim().replace(/\s+/g, " ");
-    if (statement === "SELECT pi.agency_id, a.agency_name, pi.uploaded_at FROM pending_import pi "
-      + "LEFT JOIN agencies a ON a.agency_id = pi.agency_id WHERE pi.id = 1") {
-      assert.deepStrictEqual(parameters, []);
-      return { rowCount: 1, rows: [{ agency_id: agencyId, agency_name: agencyName, uploaded_at: uploadedAt }] };
-    }
-    if (statement === "SELECT 1 FROM compare_fares($1) WHERE fare_id = $2") {
-      assert.deepStrictEqual(parameters, [agencyId, pendingFare.fare_id]);
-      return { rowCount: 1, rows: [{}] };
-    }
-    if (statement === "INSERT INTO fare_change_statuses (agency_id, fare_id, status, updated_at) "
-      + "VALUES ($1, $2, $3, NOW()) ON CONFLICT (agency_id, fare_id) "
-      + "DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()") {
-      assert.deepStrictEqual(parameters.slice(0, 2), [agencyId, pendingFare.fare_id]);
-      status = parameters[2];
-      statusWrites.push([...parameters]);
-      return { rowCount: 1, rows: [] };
-    }
-    if (statement === "SELECT COUNT(*)::int AS total_count, "
-      + "COUNT(*) FILTER (WHERE COALESCE(fcs.status, 'waiting') = 'approved')::int AS approved_count "
-      + comparisonSource) {
-      assert.deepStrictEqual(parameters, [agencyId]);
-      return { rowCount: 1, rows: [{ total_count: 1, approved_count: status === "approved" ? 1 : 0 }] };
-    }
-    if (statement.startsWith("SELECT cf.fare_id,") && statement.endsWith(comparisonSource + " ORDER BY cf.fare_id")) {
-      assert.deepStrictEqual(parameters, [agencyId]);
-      return { rowCount: 1, rows: [{ ...pendingFare, status }] };
+    if (statement.includes("LEFT JOIN LATERAL compare_fares(pi.agency_id)")) {
+      return { rows: [{ ...pendingFare, status, agency_id: agencyId, agency_name: agencyName,
+        uploaded_at: uploadedAt, fare_snapshot_complete: true }] };
     }
     if (/^SELECT [\w, ]+ FROM fares WHERE agency_id = \$1 ORDER BY fare_id$/i.test(statement)) {
       assert.deepStrictEqual(parameters, [agencyId]);
@@ -140,9 +115,31 @@ function mockFareReviewDatabase(t) {
     }
     assert.fail(`Unexpected query during fare review: ${statement}`);
   });
-  const connect = t.mock.method(pool, "connect", async () => {
-    assert.fail("Unexpected database client during fare review");
-  });
+  const connect = t.mock.method(pool, "connect", async () => ({
+    async query(sql, parameters) {
+      const statement = sql.trim();
+      if (["BEGIN", "COMMIT", "ROLLBACK"].includes(statement)) return;
+      if (statement.includes("pg_advisory_xact_lock")) {
+        assert.deepStrictEqual(parameters, [16421, 16]);
+        return;
+      }
+      if (statement === "SELECT agency_id FROM pending_import WHERE id = 1") {
+        return { rows: [{ agency_id: agencyId }] };
+      }
+      if (statement.startsWith("INSERT INTO fare_change_statuses")) {
+        assert.match(statement, /FROM compare_fares\(\$1\) cf WHERE cf\.fare_id = \$2/);
+        assert.deepStrictEqual(parameters.slice(0, 2), [agencyId, pendingFare.fare_id]);
+        status = parameters[2];
+        statusWrites.push([...parameters]);
+        return { rowCount: 1 };
+      }
+      if (statement.includes("AS approved_count")) {
+        return { rows: [{ total_count: 1, approved_count: status === "approved" ? 1 : 0 }] };
+      }
+      assert.fail(`Unexpected query during fare approval: ${statement}`);
+    },
+    release() {},
+  }));
   return { agencyId, agencyName, uploadedAt, publishedFare, pendingFare, query, connect, statusWrites };
 }
 
@@ -154,11 +151,12 @@ test("reviewing a pending fare displays the new price without changing the publi
 
   assert.strictEqual(response.status, 200);
   assert.deepStrictEqual(response.body, {
-    agencyId, agencyName, uploadedAt, count: 1, changes: [{ ...pendingFare, agency_id: agencyId, status: "waiting" }],
+    agencyId, agencyName, uploadedAt, fareSnapshotComplete: true, count: 1,
+    changes: [{ ...pendingFare, agency_id: agencyId, status: "waiting" }],
   });
   assert.deepStrictEqual(beforeReview, [publishedFare]);
   assert.deepStrictEqual(afterReview, [publishedFare]);
-  assert.strictEqual(query.mock.callCount(), 4);
+  assert.strictEqual(query.mock.callCount(), 3);
   assert.strictEqual(connect.mock.callCount(), 0);
   assert.deepStrictEqual(statusWrites, []);
 });

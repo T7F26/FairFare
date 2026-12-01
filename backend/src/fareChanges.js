@@ -3,21 +3,14 @@ const pool = require("./db");
 
 const VALID_STATUSES = new Set(["approved", "waiting"]);
 
-async function getActivePendingImport() {
-  const pending = await pool.query(
-    `SELECT pi.agency_id, a.agency_name, pi.uploaded_at
-     FROM pending_import pi
-     LEFT JOIN agencies a ON a.agency_id = pi.agency_id
-     WHERE pi.id = 1`
-  );
-  if (pending.rowCount === 0) {
-    return null;
-  }
-  return {
-    agencyId: pending.rows[0].agency_id,
-    agencyName: pending.rows[0].agency_name ?? null,
-    uploadedAt: pending.rows[0].uploaded_at,
-  };
+async function getPendingAgencyId(client) {
+  const { rows } = await client.query("SELECT agency_id FROM pending_import WHERE id = 1");
+  if (rows.length) return rows[0].agency_id;
+
+  const err = new Error("No pending GTFS import found.");
+  err.statusCode = 404;
+  err.code = "NO_PENDING_IMPORT";
+  throw err;
 }
 
 // Lists the fare changes for the agency whose upload is waiting in staging.
@@ -25,30 +18,28 @@ async function getActivePendingImport() {
 // pending_import table (backend/scripts/pending_import.sql), and
 // fare_change_statuses (backend/scripts/fare_change_statuses.sql).
 async function listFareChanges() {
-  const pending = await getActivePendingImport();
-
-  if (!pending) {
-    return { agencyId: null, agencyName: null, uploadedAt: null, count: 0, changes: [] };
-  }
-
-  const { agencyId, agencyName, uploadedAt } = pending;
-  const result = await pool.query(
-    `SELECT
-       cf.fare_id,
-       cf.new_price,
-       cf.old_price,
-       cf.currency_type,
-       cf.transfer_duration,
-       cf.changed_type,
+  // Read metadata, comparisons and their approvals from the same database snapshot.
+  const { rows } = await pool.query(
+    `SELECT pi.agency_id, a.agency_name, pi.uploaded_at,
+       pi.fare_snapshot_complete AND EXISTS (SELECT 1 FROM stage_fares) AS fare_snapshot_complete,
+       cf.fare_id, cf.new_price, cf.old_price, cf.currency_type, cf.transfer_duration, cf.changed_type,
        COALESCE(fcs.status, 'waiting') AS status
-     FROM compare_fares($1) cf
+     FROM pending_import pi
+     LEFT JOIN agencies a ON a.agency_id = pi.agency_id
+     LEFT JOIN LATERAL compare_fares(pi.agency_id) cf ON TRUE
      LEFT JOIN fare_change_statuses fcs
-       ON fcs.agency_id = $1 AND fcs.fare_id = cf.fare_id
-     ORDER BY cf.fare_id`,
-    [agencyId]
+       ON fcs.agency_id = pi.agency_id AND fcs.fare_id = cf.fare_id AND fcs.updated_at >= pi.uploaded_at
+     WHERE pi.id = 1
+     ORDER BY cf.fare_id`
   );
 
-  const changes = result.rows.map((row) => ({
+  if (!rows.length) {
+    return { agencyId: null, agencyName: null, uploadedAt: null, fareSnapshotComplete: null, count: 0, changes: [] };
+  }
+  const { agency_id: agencyId, agency_name: agencyName, uploaded_at: uploadedAt,
+    fare_snapshot_complete: fareSnapshotComplete } = rows[0];
+  // A pending import with no changes still supplies a metadata row via LEFT JOIN.
+  const changes = rows.filter((row) => row.fare_id != null).map((row) => ({
     fare_id: row.fare_id,
     agency_id: agencyId,
     old_price: row.old_price,
@@ -59,17 +50,18 @@ async function listFareChanges() {
     status: row.status || "waiting",
   }));
 
-  return { agencyId, agencyName, uploadedAt, count: changes.length, changes };
+  return { agencyId, agencyName, uploadedAt, fareSnapshotComplete, count: changes.length, changes };
 }
 
-async function areAllFareChangesApproved(agencyId) {
-  const result = await pool.query(
+async function areAllFareChangesApproved(client, agencyId) {
+  const result = await client.query(
     `SELECT
        COUNT(*)::int AS total_count,
        COUNT(*) FILTER (WHERE COALESCE(fcs.status, 'waiting') = 'approved')::int AS approved_count
      FROM compare_fares($1) cf
+     JOIN pending_import pi ON pi.id = 1 AND pi.agency_id = $1
      LEFT JOIN fare_change_statuses fcs
-       ON fcs.agency_id = $1 AND fcs.fare_id = cf.fare_id`,
+       ON fcs.agency_id = $1 AND fcs.fare_id = cf.fare_id AND fcs.updated_at >= pi.uploaded_at`,
     [agencyId]
   );
 
@@ -95,53 +87,38 @@ async function setFareChangeStatus(fareId, status) {
     throw err;
   }
 
-  const pending = await getActivePendingImport();
-  if (!pending) {
-    const err = new Error("No pending GTFS import found.");
-    err.statusCode = 404;
-    err.code = "NO_PENDING_IMPORT";
-    throw err;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    // Keep a replacement upload or publication from interleaving with approval.
+    await client.query("SELECT pg_advisory_xact_lock($1, $2)", [16421, 16]);
+    const agencyId = await getPendingAgencyId(client);
+    const result = await client.query(
+      `INSERT INTO fare_change_statuses (agency_id, fare_id, status, updated_at)
+       SELECT $1, cf.fare_id, $3, clock_timestamp() FROM compare_fares($1) cf WHERE cf.fare_id = $2
+       ON CONFLICT (agency_id, fare_id)
+       DO UPDATE SET status = EXCLUDED.status, updated_at = EXCLUDED.updated_at`,
+      [agencyId, normalizedFareId, normalizedStatus]
+    );
+    if (!result.rowCount) {
+      const err = new Error("Fare change not found in current pending import.");
+      err.statusCode = 404;
+      err.code = "FARE_NOT_FOUND";
+      throw err;
+    }
+
+    const allApproved = await areAllFareChangesApproved(client, agencyId);
+    await client.query("COMMIT");
+    return { fare_id: normalizedFareId, agency_id: agencyId, status: normalizedStatus, allApproved };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
-
-  const { agencyId } = pending;
-
-  const existsResult = await pool.query(
-    "SELECT 1 FROM compare_fares($1) WHERE fare_id = $2",
-    [agencyId, normalizedFareId]
-  );
-  if (existsResult.rowCount === 0) {
-    const err = new Error("Fare change not found in current pending import.");
-    err.statusCode = 404;
-    err.code = "FARE_NOT_FOUND";
-    throw err;
-  }
-
-  await pool.query(
-    `INSERT INTO fare_change_statuses (agency_id, fare_id, status, updated_at)
-     VALUES ($1, $2, $3, NOW())
-     ON CONFLICT (agency_id, fare_id)
-     DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()`,
-    [agencyId, normalizedFareId, normalizedStatus]
-  );
-
-  const allApproved = await areAllFareChangesApproved(agencyId);
-
-  return {
-    fare_id: normalizedFareId,
-    agency_id: agencyId,
-    status: normalizedStatus,
-    allApproved,
-  };
 }
 async function publishFareChanges(){
-  const pending = await getActivePendingImport();
-  if(!pending){
-    const err = new Error("No pending GTFS import found.");
-    err.statusCode = 404;
-    err.code = "NO_PENDING_IMPORT";
-    throw err;
-  }
-  const {agencyId} = pending;
+  const agencyId = await getPendingAgencyId(pool);
   const result = await pool.query("SELECT publish_changes($1) AS published_count",[agencyId]);
   const published_count = result.rows[0].published_count;
   return { agencyId, published_count };

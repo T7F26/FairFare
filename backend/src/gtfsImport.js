@@ -102,11 +102,14 @@ async function importGtfs(validatedResult, agencyPrefix) {
       recordsImported += rows.length;
     }
 
+    // Only schedule tables have been parsed and staged. Reset any previous
+    // snapshot's authority, even when the new ZIP contains optional fare files.
     await client.query(
-      `INSERT INTO pending_import (id, agency_id, uploaded_at)
-       VALUES (1, $1, NOW())
+      `INSERT INTO pending_import (id, agency_id, uploaded_at, fare_snapshot_complete)
+       VALUES (1, $1, clock_timestamp(), FALSE)
        ON CONFLICT (id) DO UPDATE
-       SET agency_id = EXCLUDED.agency_id, uploaded_at = EXCLUDED.uploaded_at`,
+       SET agency_id = EXCLUDED.agency_id, uploaded_at = EXCLUDED.uploaded_at,
+           fare_snapshot_complete = EXCLUDED.fare_snapshot_complete`,
       [agencyPrefix]
     );
 
@@ -116,7 +119,7 @@ async function importGtfs(validatedResult, agencyPrefix) {
     );
 
     await client.query("COMMIT");
-    return { status: "pending_review", recordsImported, recordCounts };
+    return { status: "pending_review", recordsImported, recordCounts, fareSnapshotComplete: false };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

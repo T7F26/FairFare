@@ -6,32 +6,32 @@ const { listFareChanges, publishFareChanges } = require("../src/fareChanges");
 
 function mockQueries(t, { pending, changes = [], failOn } = {}) {
   const calls = [];
-  const query = t.mock.method(pool, "query", async (sql, parameters = []) => {
+  t.mock.method(pool, "query", async (sql, parameters = []) => {
     const normalized = sql.trim().replace(/\s+/g, " ");
     calls.push({ sql: normalized, parameters });
     if (failOn && normalized.includes(failOn)) throw new Error("Fixture database unavailable");
-    if (normalized.includes("FROM pending_import")) {
-      return pending ? { rowCount: 1, rows: [pending] } : { rowCount: 0, rows: [] };
-    }
-    if (normalized.includes("FROM compare_fares($1)")) {
-      return { rowCount: changes.length, rows: changes };
-    }
-    assert.fail(`Unexpected SQL: ${normalized}`);
+    assert.match(normalized, /FROM pending_import/);
+    assert.match(normalized, /compare_fares\(pi\.agency_id\)/);
+    if (!pending) return { rows: [] };
+    const fareRows = changes.length ? changes : [{ fare_id: null }];
+    return { rows: fareRows.map((row) => ({ ...pending, ...row })) };
   });
-  return { calls, query };
+  return calls;
 }
 
-test("no pending upload returns an empty list without comparing fares", async (t) => {
-  const { calls } = mockQueries(t);
+test("no pending upload returns an empty list and null snapshot metadata", async (t) => {
+  const calls = mockQueries(t);
   const result = await listFareChanges();
-  assert.deepEqual(result, { agencyId: null, agencyName: null, uploadedAt: null, count: 0, changes: [] });
+  assert.deepEqual(result, {
+    agencyId: null, agencyName: null, uploadedAt: null, fareSnapshotComplete: null, count: 0, changes: [],
+  });
   assert.equal(calls.length, 1);
 });
 
 test("fare changes for the pending agency are returned in the Review Updates format", async (t) => {
   const uploadedAt = "2026-11-20T18:00:00.000Z";
-  const { calls } = mockQueries(t, {
-    pending: { agency_id: "miway", agency_name: "MiWay", uploaded_at: uploadedAt },
+  const calls = mockQueries(t, {
+    pending: { agency_id: "miway", agency_name: "MiWay", uploaded_at: uploadedAt, fare_snapshot_complete: true },
     changes: [
       { fare_id: "miway_A", new_price: "3.50", old_price: "3.10", currency_type: "CAD", transfer_duration: "7200", changed_type: "Price changed" },
       { fare_id: "miway_B", new_price: null, old_price: "2.00", currency_type: null, transfer_duration: null, changed_type: "Fare removed" },
@@ -39,13 +39,12 @@ test("fare changes for the pending agency are returned in the Review Updates for
     ],
   });
   const result = await listFareChanges();
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1);
   assert.match(calls[0].sql, /LEFT JOIN agencies a ON a\.agency_id = pi\.agency_id/);
-  assert.match(calls[1].sql, /FROM compare_fares\(\$1\)/);
-  assert.deepEqual(calls[1].parameters, ["miway"]);
   assert.equal(result.agencyId, "miway");
   assert.equal(result.agencyName, "MiWay");
   assert.equal(result.uploadedAt, uploadedAt);
+  assert.equal(result.fareSnapshotComplete, true);
   assert.equal(result.changes.length, 3);
   assert.equal(result.count, 3);
   assert.deepEqual(result.changes[0], {
@@ -63,11 +62,16 @@ test("fare changes for the pending agency are returned in the Review Updates for
   assert.ok(result.changes.every((change) => !Object.hasOwn(change, "rider_category_name")));
 });
 
-test("a pending upload with no fare changes returns an empty list", async (t) => {
-  mockQueries(t, { pending: { agency_id: "ttc", agency_name: null, uploaded_at: "2026-11-20T18:00:00.000Z" } });
+test("an unverified pending upload retains its metadata and returns no fare changes", async (t) => {
+  const uploadedAt = "2026-11-20T18:00:00.000Z";
+  mockQueries(t, {
+    pending: { agency_id: "ttc", agency_name: null, uploaded_at: uploadedAt, fare_snapshot_complete: false },
+  });
   const result = await listFareChanges();
   assert.equal(result.agencyId, "ttc");
   assert.equal(result.agencyName, null);
+  assert.equal(result.uploadedAt, uploadedAt);
+  assert.equal(result.fareSnapshotComplete, false);
   assert.deepEqual(result.changes, []);
   assert.equal(result.count, 0);
 });

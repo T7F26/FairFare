@@ -86,8 +86,10 @@ function mockStagingDatabase(t, seed = {}) {
         }
         if (/^INSERT INTO pending_import\b/i.test(normalized)) {
           assert.match(normalized, /ON CONFLICT \(id\) DO UPDATE/i);
+          assert.match(normalized, /fare_snapshot_complete\) VALUES \(1, \$1, clock_timestamp\(\), FALSE\)/i);
+          assert.match(normalized, /fare_snapshot_complete = EXCLUDED.fare_snapshot_complete/i);
           assert.equal(parameters.length, 1);
-          transaction.pending_import = { agency_id: parameters[0] };
+          transaction.pending_import = { agency_id: parameters[0], fare_snapshot_complete: false };
           events.push("SET pending_import");
           return { rows: [], rowCount: 1 };
         }
@@ -135,6 +137,7 @@ function mockStagingDatabase(t, seed = {}) {
 }
 test("a successful upload commits pending rows without publishing or clearing them afterward", async (t) => {
   const database = mockStagingDatabase(t, {
+    pending_import: { agency_id: "test_agency_alpha", fare_snapshot_complete: true },
     stage_stops: [{ stop_id: "OLD" }],
     stage_fares: [{ fare_id: "OLD_FARE" }],
     stage_fare_rules: [{ fare_id: "OLD_FARE" }],
@@ -144,6 +147,7 @@ test("a successful upload commits pending rows without publishing or clearing th
   const result = await importGtfs(validatedFeed("First"), "test_agency_alpha");
   assert.deepEqual(result, {
     status: "pending_review",
+    fareSnapshotComplete: false,
     recordsImported: 8,
     recordCounts: {
       "stops.txt": 2, "routes.txt": 1, "trips.txt": 1,
@@ -164,7 +168,7 @@ test("a successful upload commits pending rows without publishing or clearing th
   assert.deepEqual(rows.stage_fares, []);
   assert.deepEqual(rows.stage_fare_rules, []);
   assert.deepEqual(rows.stage_shapes, []);
-  assert.deepEqual(rows.pending_import, { agency_id: "test_agency_alpha" });
+  assert.deepEqual(rows.pending_import, { agency_id: "test_agency_alpha", fare_snapshot_complete: false });
   assert.deepEqual(rows.fare_change_statuses, []);
   assert.equal(database.clients[0].releases, 1);
   assert.equal(database.directQuery.mock.callCount(), 0);
@@ -194,7 +198,7 @@ test("a successful upload for another agency also replaces the one shared stagin
   assert.equal(rows.stage_routes.length, 1);
   assert.equal(rows.stage_routes[0].route_short_name, "Beta");
   assert.deepEqual(rows.stage_calendar_dates, []);
-  assert.deepEqual(rows.pending_import, { agency_id: "test_agency_beta" });
+  assert.deepEqual(rows.pending_import, { agency_id: "test_agency_beta", fare_snapshot_complete: false });
   assert.equal(result.recordCounts["calendar_dates.txt"], 0);
   assert.equal(result.status, "pending_review");
   assert.deepEqual(database.clients.map((client) => client.releases), [1, 1]);
@@ -208,7 +212,7 @@ test("failure after a staging insert rolls back and preserves the previous succe
   database.failNextInsert("stage_routes", failure);
   await assert.rejects(importGtfs(validatedFeed("Rejected"), "test_agency_beta"), (error) => error === failure);
   assert.deepEqual(database.rows(), previousRows);
-  assert.deepEqual(database.rows().pending_import, { agency_id: "test_agency_alpha" });
+  assert.deepEqual(database.rows().pending_import, { agency_id: "test_agency_alpha", fare_snapshot_complete: false });
   assert.deepEqual(database.events.slice(previousEventCount), [
     "BEGIN", "LOCK", "TRUNCATE", "INSERT stage_stops", "INSERT stage_routes", "ROLLBACK", "RELEASE",
   ]);
