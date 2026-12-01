@@ -123,6 +123,7 @@ test("listFareChanges returns empty response when there is no pending import", a
   assert.equal(calls.length, 1);
   assert.deepEqual(result, {
     agencyId: null,
+    agencyName: null,
     uploadedAt: null,
     count: 0,
     changes: [],

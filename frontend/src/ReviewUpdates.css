@@ -1,5 +1,6 @@
 .review-updates {
-  max-width: 720px;
+  box-sizing: border-box;
+  width: min(800px, calc(100% - 32px));
   margin: 40px auto;
   padding: 24px;
   border: 2px solid #333;
@@ -11,9 +12,15 @@
   margin-top: 0;
 }
 
+.review-updates .fare-table {
+  overflow-x: auto;
+}
+
 .review-updates table {
   width: 100%;
+  min-width: 670px;
   border-collapse: collapse;
+  font-size: 15px;
 }
 
 .review-updates th,
@@ -24,6 +31,11 @@
 
 .review-updates th {
   font-weight: bold;
+  white-space: nowrap;
+}
+
+.review-updates .fare-id {
+  overflow-wrap: anywhere;
 }
 
 .review-updates .new-price {
@@ -46,6 +58,7 @@
 }
 
 .review-updates .summary {
+  margin-bottom: 8px;
   font-weight: bold;
 }
 
@@ -58,12 +71,31 @@
   cursor: pointer;
 }
 
-.review-updates .publish-section {
+.review-updates .review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 16px;
 }
 
-.review-updates .publish-button {
+.review-updates .review-actions button {
   padding: 8px 16px;
+  border: 1px solid var(--text-h);
+  border-radius: 4px;
+  background-color: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 14px;
   font-weight: bold;
   cursor: pointer;
+}
+
+.review-updates .review-actions .publish-button {
+  background-color: var(--text-h);
+  color: var(--bg);
+}
+
+.review-updates .review-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
