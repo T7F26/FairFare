@@ -7,6 +7,7 @@ returns table(
     agency_2 varchar, route_2 varchar, depart_2 varchar, arrive_2 varchar,
     transfer_stop varchar, start_stop_name varchar, end_stop_name varchar
 ) as $$
+#variable_conflict use_column
 declare
     v_date date := req_date::date;
     v_dow int := extract(isodow from req_date::date)::int;
@@ -57,11 +58,14 @@ begin
     nearest_starts as (
         select stop_id, stop_name from start_box
         union all
-        select s.stop_id, s.stop_name
-        from stops s
-        where not exists (select 1 from start_box)
-        order by (s.stop_lat - start_lat)^2 + (s.stop_lon - start_lon)^2
-        limit 5
+        select stop_id, stop_name
+        from (
+            select s.stop_id, s.stop_name
+            from stops s
+            where not exists (select 1 from start_box)
+            order by (s.stop_lat - start_lat)^2 + (s.stop_lon - start_lon)^2
+            limit 5
+        ) fallback_starts
     ),
     end_box as (
         select stop_id, stop_name
@@ -74,11 +78,14 @@ begin
     nearest_ends as (
         select stop_id, stop_name from end_box
         union all
-        select s.stop_id, s.stop_name
-        from stops s
-        where not exists (select 1 from end_box)
-        order by (s.stop_lat - end_lat)^2 + (s.stop_lon - end_lon)^2
-        limit 5
+        select stop_id, stop_name
+        from (
+            select s.stop_id, s.stop_name
+            from stops s
+            where not exists (select 1 from end_box)
+            order by (s.stop_lat - end_lat)^2 + (s.stop_lon - end_lon)^2
+            limit 5
+        ) fallback_ends
     ),
     direct_routes as (
         select
