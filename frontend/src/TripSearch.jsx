@@ -4,6 +4,7 @@
 
 import { useState } from 'react'
 import StartingPointInput from './StartingPointInput.jsx'
+import RouteResults from './RouteResults.jsx'
 import './TripSearch.css'
 
 export default function TripSearch() {
@@ -13,7 +14,7 @@ export default function TripSearch() {
   const [destinationPoint, setDestinationPoint] = useState(null)
   const[error, setError] =  useState('')
   const[isSearching, setIsSearching] = useState(false)
-
+  const [showResults, setShowResults] = useState(false)
   function handleSearch(event){
     event.preventDefault()
     setError('')
@@ -28,7 +29,10 @@ export default function TripSearch() {
     setIsSearching(true)
     console.log('Searching trip from', startingPoint,'to', destinationPoint)
 
-    setTimeout(()=> setIsSearching(false), 1000)
+    setTimeout(() => {
+  setIsSearching(false)
+  setShowResults(true)
+}, 1000)
   }
 
   return (
@@ -55,7 +59,9 @@ export default function TripSearch() {
         <button type="submit" disabled={isSearching}>
           {isSearching ? 'Searching..': 'Search'}
         </button>
-      </form>
+            </form>
+
+      {showResults && <RouteResults />}
     </div>
   )
 }

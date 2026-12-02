@@ -4,7 +4,6 @@ import ImportData from './ImportData.jsx'
 import ReviewUpdates from './ReviewUpdates.jsx'
 import RiderCategories from './RiderCategories.jsx'
 import TripSearch from './TripSearch.jsx'
-import RouteResults from './RouteResults.jsx'
 
 function App() {
   const [view, setView] = useState('rider')
@@ -26,7 +25,7 @@ function App() {
         <TripSearch />
 
         {/* Route Results Screen - Issue #69 */}
-        <RouteResults />
+        
       </>
     )
   }
