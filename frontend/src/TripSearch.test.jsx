@@ -126,4 +126,68 @@ describe('TripSearch', () => {
     });
     expect(screen.getByRole('button', { name: /^Search$/i })).toBeEnabled();
   });
+
+  it('highlights the empty From field and clears the highlight once a place is chosen', async () => {
+    const user = userEvent.setup();
+    render(<TripSearch />);
+
+    await user.click(screen.getByRole('button', { name: /Search/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Enter a starting point/i);
+    expect(screen.getByLabelText('From')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('To')).toHaveAttribute('aria-invalid', 'false');
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining('/api/search/routes'), expect.anything());
+
+    await user.type(screen.getByLabelText('From'), 'Union');
+    await user.click(await screen.findByText(/Union Station/i));
+
+    expect(screen.getByLabelText('From')).toHaveAttribute('aria-invalid', 'false');
+  });
+
+  it('highlights the empty To field when only a starting point is chosen', async () => {
+    const user = userEvent.setup();
+    render(<TripSearch />);
+
+    await user.type(screen.getByLabelText('From'), 'Union');
+    await user.click(await screen.findByText(/Union Station/i));
+    await user.click(screen.getByRole('button', { name: /Search/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Enter a destination/i);
+    expect(screen.getByLabelText('To')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('From')).toHaveAttribute('aria-invalid', 'false');
+  });
+
+  it('removes routes from an earlier search when a new search finds none', async () => {
+    let routeCalls = 0;
+    const defaultMock = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (url, options) => {
+      if (url.includes('geocoding/v5/mapbox.places')) {
+        if (url.includes('Start')) return Response.json({ features: [{ id: '1', place_name: 'Start Point', center: [-79.38, 43.65], relevance: 1 }] });
+        if (url.includes('End')) return Response.json({ features: [{ id: '2', place_name: 'End Point', center: [-79.5, 43.7], relevance: 1 }] });
+      }
+      if (url.includes('/api/search/routes')) {
+        routeCalls += 1;
+        if (routeCalls === 1) {
+          return Response.json({ routes: [{ route_1: '109', start_stop_name: 'Start Stop', end_stop_name: 'End Stop', depart_1: '08:05:00', arrive_1: '08:30:00' }] });
+        }
+        return new Response(JSON.stringify({ message: 'No routes found for this time.' }), { status: 404 });
+      }
+      return defaultMock(url, options);
+    });
+
+    const user = userEvent.setup();
+    render(<TripSearch />);
+
+    await user.type(screen.getByLabelText('From'), 'Start');
+    await user.click(await screen.findByText(/Start Point/i));
+    await user.type(screen.getByLabelText('To'), 'End');
+    await user.click(await screen.findByText(/End Point/i));
+
+    await user.click(screen.getByRole('button', { name: /Search/i }));
+    expect(await screen.findByText('Available Routes')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^Search$/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No routes found for this time/i);
+    expect(screen.queryByText('Available Routes')).not.toBeInTheDocument();
+  });
 });
