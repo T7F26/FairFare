@@ -244,18 +244,18 @@ app.patch("/api/admin/fare-changes/:fareId/status", async (req, res) => {
   }
 });
 
-app.post("/api/admin/fare-changes/publish", async(req, res) =>{
-  try{
+app.post("/api/admin/fare-changes/publish", async (req, res) => {
+  try {
     const result = await fareChanges.publishFareChanges();
     return res.status(200).json(result);
-  }catch (error){
-    if(error.message && error.message.includes("No approved changes")){
+  } catch (error) {
+    if (error.message && error.message.includes("No approved changes")) {
       return res.status(400).json({
         code: "NO_APPROVED_CHANGES",
-        message: "Cannot publish. There are no approved changes."
+        message: "Cannot publish. There are no approved changes.",
       });
     }
-    if(error.statusCode){
+    if (error.statusCode) {
       return res.status(error.statusCode).json({
         code: error.code,
         message: error.message,
@@ -300,42 +300,64 @@ app.post("/api/admin/schedules/publish", async (req, res) => {
   }
 });
 
-app.get("/api/stops/search", async(req,res)=>{
-  try{
+app.get("/api/stops/search", async (req, res) => {
+  try {
     const query = req.query.q;
-    if(!query || query.length <3 ) return res.json([]);
-    const result = await pool.query(`SELECT stop_id, stop_name, stop_lat, stop_lon 
-       FROM stops 
-       WHERE stop_name ILIKE $1 
+    if (!query || query.length < 3) return res.json([]);
+    const result = await pool.query(
+      `SELECT stop_id, stop_name, stop_lat, stop_lon
+       FROM stops
+       WHERE stop_name ILIKE $1
        LIMIT 5`,
-      [`%${query}%`]);
+      [`%${query}%`]
+    );
     res.json(result.rows);
-  }catch(error){
+  } catch (error) {
     console.error("Stop search failed:", error);
-    res.status(500).json({error:"Failed to search stops"});
+    res.status(500).json({ error: "Failed to search stops" });
   }
 });
 
-app.post("/api/search/routes", async(req,res)=>{
+app.post("/api/search/routes", async (req, res) => {
   try {
-    const{start_lat, start_lon, end_lat, end_lon, departure_time, travel_date} = req.body;
-    const searchDate = travel_date || new Date().toLocaleDateString('en-CA'); 
-    if(!start_lat || !start_lon || !end_lat || !end_lon || !departure_time) {
-      return res.status(400).json({code:"MISSING_FIELDS", message:"Start, destination, and time are required."});
-    }
-    const result = await pool.query("SELECT * FROM find_routes($1, $2, $3, $4, $5,$6)", [start_lat, start_lon, end_lat, end_lon, departure_time,searchDate]);
-    if(result.rows.length===0){
-      return res.status(404).json({
-        code: "NO_ROUTES_FOUND",
-        message: "No routes found for this time."
+    const { start_lat, start_lon, end_lat, end_lon, departure_time, travel_date } = req.body;
+    const parsedStartLat = Number(start_lat);
+    const parsedStartLon = Number(start_lon);
+    const parsedEndLat = Number(end_lat);
+    const parsedEndLon = Number(end_lon);
+    const searchDate = travel_date || new Date().toLocaleDateString("en-CA");
+
+    if (
+      Number.isNaN(parsedStartLat) ||
+      Number.isNaN(parsedStartLon) ||
+      Number.isNaN(parsedEndLat) ||
+      Number.isNaN(parsedEndLon) ||
+      !departure_time
+    ) {
+      return res.status(400).json({
+        code: "MISSING_FIELDS",
+        message: "Start, destination, and time are required.",
       });
     }
-    return res.status(200).json({routes: result.rows});
-  }catch(error){
+
+    const result = await pool.query(
+      "SELECT * FROM find_routes($1, $2, $3, $4, $5, $6)",
+      [parsedStartLat, parsedStartLon, parsedEndLat, parsedEndLon, departure_time, searchDate]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        code: "NO_ROUTES_FOUND",
+        message: "No routes found for this time.",
+      });
+    }
+
+    return res.status(200).json({ routes: result.rows });
+  } catch (error) {
     console.error("Route search failed: ", error);
     return res.status(500).json({
-      code:"SEARCH_FAILED",
-      message: "An error occurred while searching for routes."
+      code: "SEARCH_FAILED",
+      message: "An error occurred while searching for routes.",
     });
   }
 });
