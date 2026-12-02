@@ -23,6 +23,7 @@ const sampleRoute = {
   agency_1: "ttc", route_1: "1", depart_1: "08:05:00", arrive_1: "08:40:00",
   agency_2: null, route_2: null, depart_2: null, arrive_2: null,
   transfer_stop: null, start_stop_name: "Scarborough Centre Station", end_stop_name: "Union Station",
+  total_fare: 0,
 };
 
 // Replace the database call and remember what the route sent to it.
@@ -43,7 +44,7 @@ test("returns the routes found for a valid search", async (t) => {
 
   assert.strictEqual(response.status, 200);
   assert.deepStrictEqual(response.body.routes, [sampleRoute]);
-  assert.strictEqual(calls.length, 1);
+  assert.strictEqual(calls.length, 2);
   assert.match(calls[0].sql, /find_routes/);
   assert.deepStrictEqual(calls[0].params, [
     43.7756, -79.2579, 43.6453, -79.3806, "08:00:00", "2026-12-02",
