@@ -4,6 +4,7 @@
 
 import { useState } from 'react'
 import StartingPointInput from './StartingPointInput.jsx'
+import RouteResults from './RouteResults.jsx'
 import './TripSearch.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -16,7 +17,7 @@ export default function TripSearch() {
   const [departureTime, setDepartureTime] = useState('08:00')
   const[error, setError] =  useState('')
   const[isSearching, setIsSearching] = useState(false)
-  const [ ,setResults] = useState([])
+  const [results, setResults] = useState([])
   async function handleSearch(event){
     event.preventDefault()
     setError('')
@@ -92,7 +93,9 @@ export default function TripSearch() {
         <button type="submit" disabled={isSearching}>
           {isSearching ? 'Searching..': 'Search'}
         </button>
-      </form>
+            </form>
+
+      {results.length > 0 && <RouteResults routes={results} />}
     </div>
   )
 }
