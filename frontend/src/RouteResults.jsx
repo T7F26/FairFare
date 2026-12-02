@@ -1,31 +1,8 @@
 
 import './RouteResults.css';
 
-const sampleRoutes = [
-  {
-    id: 1,
-    route: 'TTC Line 1 + Bus 36',
-    agency: 'TTC',
-    departure: '9:00 AM',
-    arrival: '9:45 AM',
-    duration: '45 min',
-    transfers: 1,
-    fare: 3.30,
-  },
-  {
-    id: 2,
-    route: 'GO Transit Train',
-    agency: 'GO Transit',
-    departure: '9:10 AM',
-    arrival: '9:40 AM',
-    duration: '30 min',
-    transfers: 0,
-    fare: 5.50,
-  },
-];
-
 export default function RouteResults({
-  routes = sampleRoutes,
+  routes = [],
   onSelectRoute,
 }) {
   return (
@@ -37,25 +14,85 @@ export default function RouteResults({
         <p>No routes found for this time.</p>
       ) : (
         <div className="route-list">
-          {routes.map((route) => (
-            <article className="route-card" key={route.id}>
-              <h3>{route.route}</h3>
-              <p>Agency: {route.agency}</p>
-              <p>
-                {route.departure} - {route.arrival}
-              </p>
-              <p>Duration: {route.duration}</p>
-              <p>Transfers: {route.transfers}</p>
-              <p>Fare: ${Number(route.fare).toFixed(2)}</p>
+          {routes.map((route, index) => {
+            const hasTransfer = Boolean(
+              route.route_2 || route.agency_2
+            );
 
-              <button
-                type="button"
-                onClick={() => onSelectRoute?.(route)}
+            return (
+              <article
+                className="route-card"
+                key={route.id ?? index}
               >
-                Select Route
-              </button>
-            </article>
-          ))}
+                <h3>
+                  {route.route_1 || 'Transit Route'}
+                </h3>
+
+                <p>
+                  <strong>From:</strong>{' '}
+                  {route.start_stop_name || 'Unknown'}
+                </p>
+
+                <p>
+                  <strong>To:</strong>{' '}
+                  {route.end_stop_name || 'Unknown'}
+                </p>
+
+                <p>
+                  <strong>Agency:</strong>{' '}
+                  {route.agency_1 || 'Unknown'}
+                </p>
+
+                <p>
+                  <strong>Departure:</strong>{' '}
+                  {route.depart_1 || 'N/A'}
+                </p>
+
+                <p>
+                  <strong>Arrival:</strong>{' '}
+                  {route.arrive_1 || 'N/A'}
+                </p>
+
+                {hasTransfer && (
+                  <div className="transfer-details">
+                    <p>
+                      <strong>Transfer at:</strong>{' '}
+                      {route.transfer_stop || 'N/A'}
+                    </p>
+
+                    <p>
+                      <strong>Second agency:</strong>{' '}
+                      {route.agency_2 || 'Unknown'}
+                    </p>
+
+                    <p>
+                      <strong>Second route:</strong>{' '}
+                      {route.route_2 || 'N/A'}
+                    </p>
+
+                    <p>
+                      <strong>Departure:</strong>{' '}
+                      {route.depart_2 || 'N/A'}
+                    </p>
+
+                    <p>
+                      <strong>Arrival:</strong>{' '}
+                      {route.arrive_2 || 'N/A'}
+                    </p>
+                  </div>
+                )}
+
+                {onSelectRoute && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectRoute(route)}
+                  >
+                    Select Route
+                  </button>
+                )}
+              </article>
+            );
+          })}
         </div>
       )}
     </section>
