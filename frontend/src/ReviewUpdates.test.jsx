@@ -28,6 +28,7 @@ function fareChangesResponse(changes, metadata = {}) {
     agencyName: 'MiWay',
     uploadedAt: '2026-11-04T02:30:00.000Z',
     fareSnapshotComplete: true,
+    scheduleImportId: null,
     ...metadata,
     count: changes.length,
     changes,
@@ -129,6 +130,7 @@ describe('Review Updates before approval', () => {
     expect(await screen.findByText('No pending import to review.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Review updates' })).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Publish schedule data' })).not.toBeInTheDocument()
   })
 
   it.each([
@@ -172,6 +174,95 @@ describe('Review Updates before approval', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByText('No fare changes in this import.')).not.toBeInTheDocument()
     expect(screen.queryByText('Loading fare changes…')).not.toBeInTheDocument()
+  })
+})
+
+describe('Publish schedule data (Issue #394)', () => {
+  const importId = '5a4dc591-a2ca-4320-88b6-8412dcd67e65'
+  const replacementId = 'cd3717b0-38c7-49f0-840d-13e4b3624fd4'
+  const scheduleButton = 'Publish schedule data'
+
+  function scheduleResponse(scheduleImportId = importId) {
+    return fareChangesResponse([], { fareSnapshotComplete: false, scheduleImportId })
+  }
+
+  async function showSchedule() {
+    fetchMock.mockResolvedValueOnce(scheduleResponse())
+    render(<ReviewUpdates />)
+    return screen.findByRole('button', { name: scheduleButton })
+  }
+
+  it('publishes the reviewed import once and refreshes after confirmed success', async () => {
+    const user = userEvent.setup()
+    const button = await showSchedule()
+    const publish = Promise.withResolvers()
+    const refresh = Promise.withResolvers()
+    fetchMock.mockReturnValueOnce(publish.promise).mockReturnValueOnce(refresh.promise)
+
+    expect(screen.getByText('This file has no fare data, so fares were not changed.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Publish approved changes' })).not.toBeInTheDocument()
+    await user.dblClick(button)
+
+    const publishingButton = screen.getByRole('button', { name: 'Publishing…' })
+    expect(publishingButton).toBeDisabled()
+    expect(screen.queryByText('Schedule data published.')).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const [initial, publishCall] = fetchMock.mock.calls.map((call) => new Request(...call))
+    expect(new URL(publishCall.url).pathname).toBe('/api/admin/schedules/publish')
+    expect(publishCall.method).toBe('POST')
+    expect(publishCall.headers.get('content-type')).toBe('application/json')
+    expect(await publishCall.json()).toEqual({ importId })
+
+    publish.resolve(Response.json({ status: 'published', agencyId: 'miway' }))
+    expect(await screen.findByText('Schedule data published.')).toHaveAttribute('role', 'status')
+    expect(publishingButton).toBeDisabled()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    const refreshCall = new Request(...fetchMock.mock.calls[2])
+    expect(refreshCall.method).toBe('GET')
+    expect(refreshCall.url).toBe(initial.url)
+
+    refresh.resolve(noPendingImportResponse())
+    expect(await screen.findByText('No pending import to review.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: scheduleButton })).not.toBeInTheDocument()
+  })
+
+  it.each([404, 409])('refreshes an unavailable import (%i) without automatically publishing another one', async (status) => {
+    const user = userEvent.setup()
+    const button = await showSchedule()
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status }))
+      .mockResolvedValueOnce(scheduleResponse(replacementId))
+
+    await user.click(button)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This schedule import is no longer available to publish.')
+    expect(screen.queryByText('Schedule data published.')).not.toBeInTheDocument()
+    const replacementButton = await screen.findByRole('button', { name: scheduleButton })
+    expect(replacementButton).toBeEnabled()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+
+    fetchMock.mockResolvedValueOnce(Response.json({ status: 'published', agencyId: 'miway' }))
+      .mockResolvedValueOnce(noPendingImportResponse())
+    await user.click(replacementButton)
+    expect(await screen.findByText('No pending import to review.')).toBeInTheDocument()
+    expect(await new Request(...fetchMock.mock.calls[3]).json()).toEqual({ importId: replacementId })
+  })
+
+  it.each([
+    ['a server failure', () => new Response(null, { status: 500 })],
+    ['a network failure', () => Promise.reject(new TypeError('Network unavailable'))],
+    ['an unconfirmed successful response', () => Response.json({ status: 'pending_review' })],
+  ])('shows an error after %s', async (_case, respond) => {
+    const user = userEvent.setup()
+    const button = await showSchedule()
+    fetchMock.mockImplementationOnce(respond)
+
+    await user.click(button)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not publish schedule data. Try again.')
+    expect(screen.queryByText('Schedule data published.')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: scheduleButton })).toBeEnabled()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })
 

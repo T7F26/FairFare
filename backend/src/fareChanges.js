@@ -22,6 +22,8 @@ async function listFareChanges() {
   const { rows } = await pool.query(
     `SELECT pi.agency_id, a.agency_name, pi.uploaded_at,
        pi.fare_snapshot_complete AND EXISTS (SELECT 1 FROM stage_fares) AS fare_snapshot_complete,
+       CASE WHEN NOT pi.fare_snapshot_complete AND has_staged_schedule()
+            THEN pi.import_id END AS schedule_import_id,
        cf.fare_id, cf.new_price, cf.old_price, cf.currency_type, cf.transfer_duration, cf.changed_type,
        COALESCE(fcs.status, 'waiting') AS status
      FROM pending_import pi
@@ -34,10 +36,13 @@ async function listFareChanges() {
   );
 
   if (!rows.length) {
-    return { agencyId: null, agencyName: null, uploadedAt: null, fareSnapshotComplete: null, count: 0, changes: [] };
+    return {
+      agencyId: null, agencyName: null, uploadedAt: null, fareSnapshotComplete: null,
+      scheduleImportId: null, count: 0, changes: [],
+    };
   }
   const { agency_id: agencyId, agency_name: agencyName, uploaded_at: uploadedAt,
-    fare_snapshot_complete: fareSnapshotComplete } = rows[0];
+    fare_snapshot_complete: fareSnapshotComplete, schedule_import_id: scheduleImportId } = rows[0];
   // A pending import with no changes still supplies a metadata row via LEFT JOIN.
   const changes = rows.filter((row) => row.fare_id != null).map((row) => ({
     fare_id: row.fare_id,
@@ -50,7 +55,7 @@ async function listFareChanges() {
     status: row.status || "waiting",
   }));
 
-  return { agencyId, agencyName, uploadedAt, fareSnapshotComplete, count: changes.length, changes };
+  return { agencyId, agencyName, uploadedAt, fareSnapshotComplete, scheduleImportId, count: changes.length, changes };
 }
 
 async function areAllFareChangesApproved(client, agencyId) {

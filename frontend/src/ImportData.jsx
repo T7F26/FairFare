@@ -123,7 +123,7 @@ export default function ImportData() {
           <p className="message success">
             ✔ {uploadResult.recordsImported}{' '}
             {uploadResult.fareSnapshotComplete === false
-              ? 'schedule records staged.'
+              ? 'schedule records staged. Open Review Updates to publish them.'
               : 'records imported. The changes are waiting in Review Updates.'}
           </p>
           {uploadResult.fareSnapshotComplete === false && <NoFareDataNotice />}

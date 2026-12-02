@@ -269,6 +269,37 @@ app.post("/api/admin/fare-changes/publish", async(req, res) =>{
   }
 });
 
+app.post("/api/admin/schedules/publish", async (req, res) => {
+  const importId = req.body?.importId;
+  if (typeof importId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(importId)) {
+    return res.status(400).json({ code: "INVALID_IMPORT_ID", message: "A valid import ID is required." });
+  }
+
+  try {
+    const { rows: [{ agency_id: agencyId }] } = await pool.query(
+      "SELECT publish_schedule($1::uuid) AS agency_id", [importId]
+    );
+    return res.status(200).json({ status: "published", agencyId });
+  } catch (error) {
+    if (error.code === "P0002") {
+      return res.status(404).json({ code: "NO_PENDING_IMPORT", message: "No pending GTFS import found." });
+    }
+    if (error.code === "FF001") {
+      return res.status(409).json({
+        code: "IMPORT_REPLACED",
+        message: "The pending import changed. Review the latest import before publishing.",
+      });
+    }
+    if (error.code === "FF002") {
+      return res.status(409).json({
+        code: "SCHEDULE_NOT_PUBLISHABLE", message: "No schedule-only import is ready to publish.",
+      });
+    }
+    console.error("Publishing schedule failed:", error);
+    return res.status(500).json({ code: "SCHEDULE_PUBLISH_FAILED", message: "Could not publish schedule data." });
+  }
+});
+
 app.get("/api/stops/search", async(req,res)=>{
   try{
     const query = req.query.q;

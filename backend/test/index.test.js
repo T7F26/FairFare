@@ -107,7 +107,7 @@ function mockFareReviewDatabase(t) {
     const statement = sql.trim().replace(/\s+/g, " ");
     if (statement.includes("LEFT JOIN LATERAL compare_fares(pi.agency_id)")) {
       return { rows: [{ ...pendingFare, status, agency_id: agencyId, agency_name: agencyName,
-        uploaded_at: uploadedAt, fare_snapshot_complete: true }] };
+        uploaded_at: uploadedAt, fare_snapshot_complete: true, schedule_import_id: null }] };
     }
     if (/^SELECT [\w, ]+ FROM fares WHERE agency_id = \$1 ORDER BY fare_id$/i.test(statement)) {
       assert.deepStrictEqual(parameters, [agencyId]);
@@ -151,7 +151,7 @@ test("reviewing a pending fare displays the new price without changing the publi
 
   assert.strictEqual(response.status, 200);
   assert.deepStrictEqual(response.body, {
-    agencyId, agencyName, uploadedAt, fareSnapshotComplete: true, count: 1,
+    agencyId, agencyName, uploadedAt, fareSnapshotComplete: true, scheduleImportId: null, count: 1,
     changes: [{ ...pendingFare, agency_id: agencyId, status: "waiting" }],
   });
   assert.deepStrictEqual(beforeReview, [publishedFare]);

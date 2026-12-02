@@ -16,6 +16,16 @@ export default function PublishFeedback({ outcome, count }) {
     case 'failed':
       message = 'Could not publish fare changes. Try again.'
       break
+    case 'schedule-published':
+      success = true
+      message = 'Schedule data published.'
+      break
+    case 'schedule-unavailable':
+      message = 'This schedule import is no longer available to publish. Review the latest import.'
+      break
+    case 'schedule-failed':
+      message = 'Could not publish schedule data. Try again.'
+      break
     default:
       return null
   }

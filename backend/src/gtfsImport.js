@@ -32,6 +32,13 @@ const STAGING = [
     ],
   },
   {
+    file: "shapes.txt",
+    table: "stage_shapes",
+    columns: [
+      "shape_id", "shape_pt_lat", "shape_pt_lon", "shape_pt_sequence", "shape_dist_traveled",
+    ],
+  },
+  {
     file: "calendar.txt",
     table: "stage_calendar",
     columns: [
@@ -86,10 +93,11 @@ async function importGtfs(validatedResult, agencyPrefix) {
 
     await client.query("SELECT pg_advisory_xact_lock($1, $2)", [16421, 16]);
 
+    // Review reads fare staging before checking schedule staging.
     await client.query(`
       TRUNCATE
-        stage_stops, stage_routes, stage_trips,
-        stage_stop_times, stage_fares, stage_fare_rules,
+        stage_fares, stage_fare_rules, stage_stops,
+        stage_routes, stage_trips, stage_stop_times,
         stage_shapes, stage_calendar, stage_calendar_dates
     `);
 
@@ -109,7 +117,7 @@ async function importGtfs(validatedResult, agencyPrefix) {
        VALUES (1, $1, clock_timestamp(), FALSE)
        ON CONFLICT (id) DO UPDATE
        SET agency_id = EXCLUDED.agency_id, uploaded_at = EXCLUDED.uploaded_at,
-           fare_snapshot_complete = EXCLUDED.fare_snapshot_complete`,
+           fare_snapshot_complete = EXCLUDED.fare_snapshot_complete, import_id = EXCLUDED.import_id`,
       [agencyPrefix]
     );
 

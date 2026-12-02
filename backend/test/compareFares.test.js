@@ -122,6 +122,7 @@ test("listFareChanges returns empty response when there is no pending import", a
     agencyName: null,
     uploadedAt: null,
     fareSnapshotComplete: null,
+    scheduleImportId: null,
     count: 0,
     changes: [],
   });

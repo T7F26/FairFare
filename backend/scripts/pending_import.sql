@@ -16,3 +16,9 @@ CREATE TABLE IF NOT EXISTS pending_import (
 -- may set this flag only after validating and staging the entire agency snapshot.
 ALTER TABLE pending_import
     ADD COLUMN IF NOT EXISTS fare_snapshot_complete BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- If the previous fare-safety migration is installed, this follow-up only needs
+-- pending_import.sql followed by load_gtfs_records.sql in the same transaction.
+-- A replacement upload receives a new ID even if it belongs to the same agency.
+ALTER TABLE pending_import
+    ADD COLUMN IF NOT EXISTS import_id UUID NOT NULL DEFAULT gen_random_uuid();
