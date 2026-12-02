@@ -11,6 +11,7 @@ import './ReviewUpdates.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 const CHANGES_URL = `${API_URL}/api/admin/fare-changes`
+const SCHEDULE_PUBLISH_URL = `${API_URL}/api/admin/schedules/publish`
 const importDateFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Toronto',
   month: 'short',
@@ -81,13 +82,13 @@ export default function ReviewUpdates({ onBackToImport }) {
         if (loadVersion !== latestLoad.current) return
 
         const list = Array.isArray(data) ? data : data?.changes || []
-        const { agencyId, agencyName, uploadedAt, fareSnapshotComplete } = data || {}
+        const { agencyId, agencyName, uploadedAt, fareSnapshotComplete, scheduleImportId } = data || {}
         const nextStatuses = Object.fromEntries(
           list.map((change) => [change.fare_id, change.status || 'waiting'])
         )
 
         setChanges(list)
-        setPendingImport({ agencyId, agencyName, uploadedAt, fareSnapshotComplete })
+        setPendingImport({ agencyId, agencyName, uploadedAt, fareSnapshotComplete, scheduleImportId })
         setStatuses(nextStatuses)
         setError('')
       })
@@ -156,12 +157,14 @@ export default function ReviewUpdates({ onBackToImport }) {
   const agencyName = displayName(pendingImport?.agencyName)
   const noFareData = pendingImport?.agencyId != null && pendingImport.fareSnapshotComplete === false
   const hasChanges = !loading && !error && !noFareData && changes.length > 0
+  const scheduleImportId = pendingImport?.scheduleImportId
+  const canPublishSchedule = !loading && !error && noFareData && typeof scheduleImportId === 'string' && scheduleImportId.length > 0
 
   async function handlePublish() {
-    if (publishInFlight.current || savingStatus) return
+    if (publishInFlight.current || savingStatus || (!hasChanges && !canPublishSchedule)) return
 
     setConfirmation('')
-    if (approvedCount === 0) {
+    if (!canPublishSchedule && approvedCount === 0) {
       setPublishFeedback({ outcome: 'no-approved' })
       return
     }
@@ -171,8 +174,28 @@ export default function ReviewUpdates({ onBackToImport }) {
     setPublishFeedback(null)
 
     try {
-      const response = await fetch(`${CHANGES_URL}/publish`, { method: 'POST' })
+      const response = canPublishSchedule
+        ? await fetch(SCHEDULE_PUBLISH_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ importId: scheduleImportId }),
+          })
+        : await fetch(`${CHANGES_URL}/publish`, { method: 'POST' })
       const data = await response.json().catch(() => null)
+
+      if (canPublishSchedule) {
+        if (response.status === 404 || response.status === 409) {
+          setPublishFeedback({ outcome: 'schedule-unavailable' })
+          // Refresh a stale screen before another submission is possible.
+          await loadChanges()
+        } else if (response.ok && data?.status === 'published') {
+          setPublishFeedback({ outcome: 'schedule-published' })
+          await loadChanges()
+        } else {
+          setPublishFeedback({ outcome: 'schedule-failed' })
+        }
+        return
+      }
 
       if (!response.ok) {
         setPublishFeedback({
@@ -185,7 +208,7 @@ export default function ReviewUpdates({ onBackToImport }) {
       // The list may have changed even if the response lacks a valid count.
       await loadChanges()
     } catch {
-      setPublishFeedback({ outcome: 'failed' })
+      setPublishFeedback({ outcome: canPublishSchedule ? 'schedule-failed' : 'failed' })
     } finally {
       publishInFlight.current = false
       setPublishing(false)
@@ -325,21 +348,21 @@ export default function ReviewUpdates({ onBackToImport }) {
         </>
       )}
 
-      {(onBackToImport || hasChanges) && (
+      {(onBackToImport || hasChanges || canPublishSchedule) && (
         <div className="review-actions">
           {onBackToImport && (
             <button type="button" onClick={onBackToImport}>
               ← Back to Import Data
             </button>
           )}
-          {hasChanges && (
+          {(hasChanges || canPublishSchedule) && (
             <button
               type="button"
               className="publish-button"
               disabled={publishing || savingStatus}
               onClick={handlePublish}
             >
-              {publishing ? 'Publishing…' : 'Publish approved changes'}
+              {publishing ? 'Publishing…' : canPublishSchedule ? 'Publish schedule data' : 'Publish approved changes'}
             </button>
           )}
         </div>

@@ -12,13 +12,14 @@ const DEFAULT_LIMITS = Object.freeze({
 });
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const FLEX_FIELDS = ["location_id", "location_group_id", "start_pickup_drop_off_window", "end_pickup_drop_off_window"];
-// Core CSV columns; conditional field values are checked after parsing.
+// Columns for the supported schedule tables, including optional shapes.
 const REQUIRED = {
   "agency.txt": ["agency_name", "agency_url", "agency_timezone"],
   "stops.txt": ["stop_id"],
   "routes.txt": ["route_id", "route_type"],
   "trips.txt": ["route_id", "service_id", "trip_id"],
   "stop_times.txt": ["trip_id", "stop_id", "stop_sequence", "arrival_time", "departure_time"],
+  "shapes.txt": ["shape_id", "shape_pt_lat", "shape_pt_lon", "shape_pt_sequence"],
   "calendar.txt": ["service_id", ...DAYS, "start_date", "end_date"],
   "calendar_dates.txt": ["service_id", "date", "exception_type"],
 };
@@ -67,6 +68,14 @@ function time(value) {
   const [h, m, s] = value.split(":").map(Number);
   return h * 3600 + m * 60 + s;
 }
+function isDecimal(value) {
+  return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) && Number.isFinite(Number(value));
+}
+function validateCoordinate(value, max, field) {
+  // Some feeds pad coordinate values with spaces.
+  const trimmed = typeof value === "string" ? value.trim() : "";
+  check(isDecimal(trimmed) && Math.abs(Number(trimmed)) <= max, `Invalid ${field}`);
+}
 function unique(rows, fields, file) {
   // A key may contain one field or several fields, such as trip_id + stop_sequence.
   const seen = new Set();
@@ -109,7 +118,7 @@ async function readArchive(buffer, limits) {
           invalid("Uncompressed ZIP limit exceeded");
         }
         checksum = crc32(chunk, checksum);
-        // Retain core tables only, while still checking every other entry's integrity.
+        // Retain supported schedule tables while checking every entry's integrity.
         if (Object.hasOwn(REQUIRED, name)) chunks.push(chunk);
       }
       // CRC detects changed content even when the file length is unchanged.
@@ -122,7 +131,7 @@ async function readArchive(buffer, limits) {
   return { files, names };
 }
 
-// Convert core CSV files into row objects and check headers and required values.
+// Convert supported CSV files into row objects and check headers and required values.
 function parseTables(files, names, limits) {
   if (!files.has("stops.txt") && names.has("locations.geojson")) {
     throw new GtfsValidationError("UNSUPPORTED_GTFS", "On-demand locations are outside this core stop-based validator");
@@ -212,11 +221,8 @@ function validateTables(tables) {
     check(["0", "1", "2", "3", "4"].includes(type), "Invalid location_type");
     if (["0", "1", "2"].includes(type)) {
       check(row.stop_name?.trim(), "Missing stop_name");
-      for (const [field, max] of [["stop_lat", 90], ["stop_lon", 180]]) {
-        // Some feeds pad coordinate values with spaces.
-        const value = typeof row[field] === "string" ? row[field].trim() : "";
-        check(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) && Number.isFinite(Number(value)) && Math.abs(Number(value)) <= max, `Invalid ${field}`);
-      }
+      validateCoordinate(row.stop_lat, 90, "stop_lat");
+      validateCoordinate(row.stop_lon, 180, "stop_lon");
     }
     if (row.parent_station) check(stopMap.has(row.parent_station) && row.parent_station !== row.stop_id, "Unknown or self parent_station");
     if (["2", "3", "4"].includes(type)) check(row.parent_station, "Missing parent_station");
@@ -234,6 +240,20 @@ function validateTables(tables) {
   }
   for (const row of dates) {
     check(isDate(row.date) && ["1", "2"].includes(row.exception_type), "Invalid calendar exception");
+  }
+  const shapePoints = new Set();
+  for (const row of tables["shapes.txt"] || []) {
+    validateCoordinate(row.shape_pt_lat, 90, "shape_pt_lat");
+    validateCoordinate(row.shape_pt_lon, 180, "shape_pt_lon");
+    const sequence = Number(row.shape_pt_sequence);
+    check(/^\d+$/.test(row.shape_pt_sequence) && sequence <= 2147483647, "Invalid shape_pt_sequence");
+    const key = JSON.stringify([row.shape_id, sequence]);
+    check(!shapePoints.has(key), "Duplicate shape_pt_sequence for shape_id");
+    shapePoints.add(key);
+    if (row.shape_dist_traveled) {
+      const amount = row.shape_dist_traveled.trim();
+      check(isDecimal(amount) && Number(amount) >= 0, "Invalid shape_dist_traveled");
+    }
   }
   // Date exceptions with type 1 can add service without a weekly calendar row.
   const serviceIds = new Set([...calendar.map((row) => row.service_id), ...dates.filter((row) => row.exception_type === "1").map((row) => row.service_id)]);
@@ -279,15 +299,15 @@ function validateTables(tables) {
 }
 
 /**
- * Validate an uploaded ZIP and return approved core rows, counts and agency-check status.
+ * Validate an uploaded ZIP and return approved schedule rows, counts and agency-check status.
  * @param {Buffer} buffer Uploaded ZIP bytes.
  * @param {Object} options Optional server limits and a trusted agencyMatcher callback.
- * @returns {Promise<Object>} Validation summary and parsed core tables; rejects on failure.
+ * @returns {Promise<Object>} Validation summary and parsed schedule tables; rejects on failure.
  *
  * Await this function before calling an importer; it has no database access or writes.
- * Covers core stop-based GTFS Schedule, not full conformance or optional-table semantics.
+ * Covers core stop-based GTFS Schedule and optional shape rows.
  * Reference: https://gtfs.org/documentation/schedule/reference/
- * Fare files are optional. Only the validated core tables are returned for integration.
+ * Fare files are optional. Only supported schedule tables are returned for integration.
  * The HTTP upload handler must enforce a size limit before buffering the request.
  * Supply agencyMatcher only with a trusted mapping; a feed-local ID or ZIP name is not proof.
  * Without a mapping, agencyCheck.status is "skipped", never an assumed match.
@@ -310,7 +330,7 @@ async function validateGtfsUpload(buffer, options = {}) {
   }
   let tables;
   try {
-    // Phase 2: parse core files, then check their contents and cross-table references.
+    // Phase 2: parse supported files, then check their contents and cross-table references.
     tables = parseTables(archive.files, archive.names, limits);
     validateTables(tables);
   } catch (error) {
@@ -327,7 +347,7 @@ async function validateGtfsUpload(buffer, options = {}) {
     if (!matches) throw new GtfsValidationError("AGENCY_MISMATCH", "The trusted mapping rejected the feed agencies");
     agencyCheck = { status: "matched" };
   }
-  // A successful result approves only these core tables, not every optional GTFS feature.
+  // A successful result approves only the supported schedule tables.
   return {
     valid: true,
     agencies: tables["agency.txt"].map((row) => ({ id: row.agency_id || null, name: row.agency_name, url: row.agency_url })),

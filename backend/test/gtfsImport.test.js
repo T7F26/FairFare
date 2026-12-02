@@ -88,6 +88,7 @@ function mockStagingDatabase(t, seed = {}) {
           assert.match(normalized, /ON CONFLICT \(id\) DO UPDATE/i);
           assert.match(normalized, /fare_snapshot_complete\) VALUES \(1, \$1, clock_timestamp\(\), FALSE\)/i);
           assert.match(normalized, /fare_snapshot_complete = EXCLUDED.fare_snapshot_complete/i);
+          assert.match(normalized, /import_id = EXCLUDED.import_id/i);
           assert.equal(parameters.length, 1);
           transaction.pending_import = { agency_id: parameters[0], fare_snapshot_complete: false };
           events.push("SET pending_import");
@@ -151,7 +152,7 @@ test("a successful upload commits pending rows without publishing or clearing th
     recordsImported: 8,
     recordCounts: {
       "stops.txt": 2, "routes.txt": 1, "trips.txt": 1,
-      "stop_times.txt": 2, "calendar.txt": 1, "calendar_dates.txt": 1,
+      "stop_times.txt": 2, "shapes.txt": 0, "calendar.txt": 1, "calendar_dates.txt": 1,
     },
   });
   assert.deepEqual(database.events, [
@@ -173,6 +174,25 @@ test("a successful upload commits pending rows without publishing or clearing th
   assert.equal(database.clients[0].releases, 1);
   assert.equal(database.directQuery.mock.callCount(), 0);
 });
+
+test("validated shape points are staged with their optional distance", async (t) => {
+  const database = mockStagingDatabase(t);
+  const feed = validatedFeed("Shapes");
+  feed.tables["shapes.txt"] = [
+    { shape_id: "SH1", shape_pt_lat: "43.59", shape_pt_lon: "-79.64", shape_pt_sequence: "0" },
+    { shape_id: "SH1", shape_pt_lat: "43.68", shape_pt_lon: "-79.62", shape_pt_sequence: "6", shape_dist_traveled: "6.83" },
+  ];
+
+  const result = await importGtfs(feed, "test_agency_alpha");
+
+  assert.equal(result.recordCounts["shapes.txt"], 2);
+  assert.equal(result.recordsImported, 10);
+  assert.deepEqual(database.rows().stage_shapes, [
+    { ...feed.tables["shapes.txt"][0], shape_dist_traveled: null },
+    feed.tables["shapes.txt"][1],
+  ]);
+});
+
 test("a second successful upload for the same agency replaces the previous global staging rows", async (t) => {
   const database = mockStagingDatabase(t);
   await importGtfs(validatedFeed("First"), "test_agency_alpha");

@@ -91,6 +91,38 @@ test("stop coordinates may have leading and trailing spaces", async () => {
   assert.equal(result.valid, true);
 });
 
+test("valid shape points are returned and a schedule without shapes still validates", async () => {
+  const files = fixture();
+  files["trips.txt"] = "route_id,service_id,trip_id,shape_id\nR1,WK,T1,SH1\n";
+  const withoutShapes = await validateGtfsUpload(await zip(files));
+  assert.equal(withoutShapes.valid, true);
+  assert.equal(withoutShapes.recordCounts["shapes.txt"], undefined);
+
+  files["shapes.txt"] =
+    "shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence,shape_dist_traveled\n" +
+    "SH1, 43.59 ,-79.64,0,\nSH1,43.68,-79.62,6,6.83\nSH2,43.61,-79.63,0,0\n";
+  const result = await validateGtfsUpload(await zip(files));
+  assert.equal(result.recordCounts["shapes.txt"], 3);
+  assert.equal(result.tables["shapes.txt"][1].shape_dist_traveled, "6.83");
+});
+
+test("shape points require valid fields, coordinates and unique integer sequences", async () => {
+  const headers = "shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence,shape_dist_traveled\n";
+  await expectError({ ...fixture(), "shapes.txt": "shape_id,shape_pt_lat\nSH1,43.59\n" });
+  for (const content of [
+    "SH1,91,-79.64,1,\n",
+    "SH1,43.59,-181,1,\n",
+    "SH1,43.59,-79.64,-1,\n",
+    "SH1,43.59,-79.64,1.5,\n",
+    "SH1,43.59,-79.64,2147483648,\n",
+    "SH1,43.59,-79.64,1,-5\n",
+    "SH1,43.59,-79.64,1,NaN\n",
+    "SH1,43.59,-79.64,1,\nSH1,43.68,-79.62,01,\n",
+  ]) {
+    await expectError({ ...fixture(), "shapes.txt": headers + content });
+  }
+});
+
 // Rejection cases remove or corrupt one requirement at a time.
 // Starting from the same valid feed makes the reason for each failure easier to see.
 test("missing core files or both service-calendar files are invalid GTFS", async () => {

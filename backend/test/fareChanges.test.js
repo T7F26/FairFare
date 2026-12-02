@@ -23,7 +23,8 @@ test("no pending upload returns an empty list and null snapshot metadata", async
   const calls = mockQueries(t);
   const result = await listFareChanges();
   assert.deepEqual(result, {
-    agencyId: null, agencyName: null, uploadedAt: null, fareSnapshotComplete: null, count: 0, changes: [],
+    agencyId: null, agencyName: null, uploadedAt: null, fareSnapshotComplete: null,
+    scheduleImportId: null, count: 0, changes: [],
   });
   assert.equal(calls.length, 1);
 });
@@ -64,14 +65,19 @@ test("fare changes for the pending agency are returned in the Review Updates for
 
 test("an unverified pending upload retains its metadata and returns no fare changes", async (t) => {
   const uploadedAt = "2026-11-20T18:00:00.000Z";
+  const scheduleImportId = "d50a9183-0580-43d5-8a8e-a5cc452da7f5";
   mockQueries(t, {
-    pending: { agency_id: "ttc", agency_name: null, uploaded_at: uploadedAt, fare_snapshot_complete: false },
+    pending: {
+      agency_id: "ttc", agency_name: null, uploaded_at: uploadedAt, fare_snapshot_complete: false,
+      schedule_import_id: scheduleImportId,
+    },
   });
   const result = await listFareChanges();
   assert.equal(result.agencyId, "ttc");
   assert.equal(result.agencyName, null);
   assert.equal(result.uploadedAt, uploadedAt);
   assert.equal(result.fareSnapshotComplete, false);
+  assert.equal(result.scheduleImportId, scheduleImportId);
   assert.deepEqual(result.changes, []);
   assert.equal(result.count, 0);
 });

@@ -47,7 +47,7 @@ it("confirms schedule staging and warns when the upload has no usable fares", as
     await userEvent.click(screen.getByRole("button", {name: /Upload/i}));
 
     expect(await screen.findByText("This file has no fare data, so fares were not changed.")).toBeInTheDocument();
-    expect(screen.getByText(/15 schedule records staged/)).toBeInTheDocument();
+    expect(screen.getByText(/15 schedule records staged\. Open Review Updates to publish them\./)).toBeInTheDocument();
     expect(screen.queryByText(/changes are waiting in Review Updates/)).not.toBeInTheDocument();
 });
 it("shows the specific error message if the API rejects the file", async() => {
