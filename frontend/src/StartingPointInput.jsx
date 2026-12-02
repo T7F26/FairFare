@@ -28,13 +28,16 @@ function isPointInGTA(lon, lat) {
     return inside;
 }
 
+
 export default function StartingPointInput({
     onLocationSelect,
     id = "starting-point",
     label = "From",
     ariaLabel = "From",
-    placeholder = "Enter an address or stop name"
+    placeholder = "Enter an address or stop name",
+    invalid = false
 }) {
+
     const [inputValue, setInputValue] = useState('');
     const [suggestions, setSuggestions] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -208,6 +211,7 @@ export default function StartingPointInput({
                 placeholder={placeholder}
                 autoComplete="off"
                 aria-label={ariaLabel}
+                aria-invalid={invalid}
             />
             {isLoading && <p className="status-message">Searching...</p>}
             {error && <p className="message error">✖ {error}</p>}
