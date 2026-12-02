@@ -54,3 +54,10 @@
   font-weight: bold;
   margin: 0;
 }
+
+/* Highlight an empty From or To field after Search is clicked */
+.trip-search input[aria-invalid="true"] {
+  border: 2px solid #d32f2f;
+  outline-color: #d32f2f;
+  background-color: #fff5f5;
+}
