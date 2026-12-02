@@ -16,17 +16,24 @@ export default function TripSearch() {
   const [destinationPoint, setDestinationPoint] = useState(null)
   const [departureTime, setDepartureTime] = useState('08:00')
   const[error, setError] =  useState('')
+  // Which field is empty after Search is clicked ('from' or 'to'), so it can be highlighted.
+  const [invalidField, setInvalidField] = useState('')
   const[isSearching, setIsSearching] = useState(false)
   const [results, setResults] = useState([])
   async function handleSearch(event){
     event.preventDefault()
     setError('')
+    setInvalidField('')
+    // Clear routes from an earlier search so they don't stay on screen if this one fails.
+    setResults([])
     if(!startingPoint){
       setError('Enter a starting point')
+      setInvalidField('from')
       return
     }
     if(!destinationPoint){
       setError('Enter a destination')
+      setInvalidField('to')
       return
     }
     if(startingPoint && startingPoint.id === destinationPoint.id){
@@ -68,18 +75,22 @@ export default function TripSearch() {
 
       <form onSubmit={handleSearch}>
         <StartingPointInput 
+        invalid={invalidField === 'from'}
         onLocationSelect={(place) =>{
           setStartingPoint(place)
           setError('')
+          setInvalidField('')
         }} />
         <StartingPointInput
           id="destination-point"
           label="To"
           ariaLabel="To"
           placeholder = "Enter a destination"
+          invalid={invalidField === 'to'}
           onLocationSelect={(place)=>{
             setDestinationPoint(place)
             setError('')
+            setInvalidField('')
           }}
         />
         <label className="time-input-label">

@@ -33,7 +33,8 @@ export default function StartingPointInput({
     id = "starting-point",
     label = "From",
     ariaLabel = "From",
-    placeholder = "Enter an address or stop name"
+    placeholder = "Enter an address or stop name",
+    invalid = false
 }) {
     const [inputValue, setInputValue] = useState('');
     const [suggestions, setSuggestions] = useState([]);
@@ -208,6 +209,7 @@ export default function StartingPointInput({
                 placeholder={placeholder}
                 autoComplete="off"
                 aria-label={ariaLabel}
+                aria-invalid={invalid}
             />
             {isLoading && <p className="status-message">Searching...</p>}
             {error && <p className="message error">✖ {error}</p>}
