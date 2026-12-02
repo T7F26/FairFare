@@ -1,6 +1,15 @@
 
 import './RouteResults.css';
 
+// Shows a route's total fare like $3.30 (story R17, task #74).
+// The total is worked out by the fare arithmetic tasks (#75 and #76) and sent as total_fare.
+function formatFare(totalFare) {
+  if (totalFare === null || totalFare === undefined || totalFare === '') {
+    return 'Fare not available';
+  }
+  return `$${Number(totalFare).toFixed(2)}`;
+}
+
 export default function RouteResults({
   routes = [],
   onSelectRoute,
@@ -24,9 +33,14 @@ export default function RouteResults({
                 className="route-card"
                 key={route.id ?? index}
               >
-                <h3>
-                  {route.route_1 || 'Transit Route'}
-                </h3>
+                <div className="route-card-header">
+                  <h3>
+                    {route.route_1 || 'Transit Route'}
+                  </h3>
+                  <p className="route-fare" aria-label="Total fare">
+                    {formatFare(route.total_fare)}
+                  </p>
+                </div>
 
                 <p>
                   <strong>From:</strong>{' '}
