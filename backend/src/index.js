@@ -285,6 +285,30 @@ app.get("/api/stops/search", async(req,res)=>{
   }
 });
 
+app.post("/api/search/routes", async(req,res)=>{
+  try {
+    const{start_lat, start_lon, end_lat, end_lon, departure_time, travel_date} = req.body;
+    const searchDate = travel_date || new Date().toLocaleDateString('en-CA'); 
+    if(!start_lat || !start_lon || !end_lat || !end_lon || !departure_time) {
+      return res.status(400).json({code:"MISSING_FIELDS", message:"Start, destination, and time are required."});
+    }
+    const result = await pool.query("SELECT * FROM find_routes($1, $2, $3, $4, $5,$6)", [start_lat, start_lon, end_lat, end_lon, departure_time,searchDate]);
+    if(result.rows.length===0){
+      return res.status(404).json({
+        code: "NO_ROUTES_FOUND",
+        message: "No routes found for this time."
+      });
+    }
+    return res.status(200).json({routes: result.rows});
+  }catch(error){
+    console.error("Route search failed: ", error);
+    return res.status(500).json({
+      code:"SEARCH_FAILED",
+      message: "An error occurred while searching for routes."
+    });
+  }
+});
+
 // Start the server only when this file is run directly (not in tests)
 if (require.main === module) {
   const port = process.env.PORT || 4000;
