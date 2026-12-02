@@ -7,17 +7,24 @@ import StartingPointInput from './StartingPointInput.jsx'
 import RouteResults from './RouteResults.jsx'
 import './TripSearch.css'
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+
 export default function TripSearch() {
   // The chosen starting point is kept here so the Search button (R15) can use it.
   const [startingPoint, setStartingPoint] = useState(null)
   // The chosen destination is kept here for the "To" field (#63).
   const [destinationPoint, setDestinationPoint] = useState(null)
+  const [departureTime, setDepartureTime] = useState('08:00')
   const[error, setError] =  useState('')
   const[isSearching, setIsSearching] = useState(false)
-  const [showResults, setShowResults] = useState(false)
-  function handleSearch(event){
+  const [results, setResults] = useState([])
+  async function handleSearch(event){
     event.preventDefault()
     setError('')
+    if(!startingPoint){
+      setError('Enter a starting point')
+      return
+    }
     if(!destinationPoint){
       setError('Enter a destination')
       return
@@ -27,13 +34,33 @@ export default function TripSearch() {
       return
     }
     setIsSearching(true)
-    console.log('Searching trip from', startingPoint,'to', destinationPoint)
+    try{
+      const today = new Date().toLocaleDateString('en-CA'); 
+      const response = await fetch(`${API_URL}/api/search/routes`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          start_lat:startingPoint.lat,
+          start_lon: startingPoint.lon,
+          end_lat: destinationPoint.lat,
+          end_lon: destinationPoint.lon,
+          departure_time: departureTime+':00',
+          travel_date:today
+        })
+      })
 
-    setTimeout(() => {
-  setIsSearching(false)
-  setShowResults(true)
-}, 1000)
-  }
+      const data = await response.json()
+
+      if(!response.ok){
+        throw new Error(data.message || 'Search failed')
+      }
+      setResults(data.routes)
+    }catch(err){
+      setError(err.message)
+    }finally{
+      setIsSearching(false)
+    }
+}
 
   return (
     <div className="trip-search">
@@ -55,13 +82,20 @@ export default function TripSearch() {
             setError('')
           }}
         />
+        <label className="time-input-label">
+          Departure Time
+          <input type="time" 
+          value={departureTime} 
+          onChange={(e)=> setDepartureTime(e.target.value)} 
+          />
+        </label>
         {error && <p className='message error' role="alert">✖ {error}</p>}
         <button type="submit" disabled={isSearching}>
           {isSearching ? 'Searching..': 'Search'}
         </button>
             </form>
 
-      {showResults && <RouteResults />}
+      {results.length > 0 && <RouteResults routes={results} />}
     </div>
   )
 }
