@@ -71,5 +71,5 @@ test("keeps the route details and only adds total_fare", async (t) => {
 
   const [route] = await attachRouteFares([original]);
 
-  assert.deepStrictEqual(route, { ...original, total_fare: 3.3 });
+  assert.deepStrictEqual(route, { ...original, fare_breakdown: [{agency_id: "ttc", amount: 3.30, type: "agency"}], total_fare: 3.3 });
 });
