@@ -6,6 +6,7 @@ const assert = require("node:assert");
 const request = require("supertest");
 const pool = require("../src/db");
 const app = require("../src/index");
+const { applyDiscount } = require("../src/routeFare");
 
 const SEARCH_URL = "/api/search/routes";
 
@@ -207,4 +208,98 @@ test("returns null total_fare when a leg has no fare", async (t) => {
 
   assert.strictEqual(response.status, 200);
   assert.strictEqual(response.body.routes[0].total_fare, null);
+});
+// Rider category discounts (See Total Fare): route rows, fares, and the category's discounts.
+function mockSearchWithDiscounts(t, routeRows, fareRows, discountRows, knownCategory = true) {
+  const calls = [];
+  t.mock.method(pool, "query", async (sql, params) => {
+    calls.push({ sql, params });
+    if (/FROM rider_categories/i.test(sql)) return { rows: knownCategory ? [{ "?column?": 1 }] : [] };
+    if (/FROM agency_discounts/i.test(sql)) return { rows: discountRows };
+    if (/FROM fares/i.test(sql)) return { rows: fareRows };
+    return { rows: routeRows };
+  });
+  return calls;
+}
+
+const ttcOnlyRoute = { ...sampleRoute, total_fare: null };
+const ttcAndMiwayFares = [
+  { fare_id: "ttc_adult_presto", agency_id: "ttc", price: "3.30", payment_method: 0 },
+  { fare_id: "miway_adult_presto", agency_id: "miway", price: "3.50", payment_method: 0 },
+];
+
+test("applies the Low-Income discount to a TTC-only total", async (t) => {
+  const calls = mockSearchWithDiscounts(t, [ttcOnlyRoute], ttcAndMiwayFares, [
+    { agency_id: "ttc", discount_percentage: "36.36" },
+  ]);
+
+  const response = await request(app).post(SEARCH_URL).send({ ...validSearch, category_id: 6 });
+
+  assert.strictEqual(response.status, 200);
+  // $3.30 adult PRESTO fare with 36.36% off = $2.10, the TTC Fair Pass fare.
+  assert.strictEqual(response.body.routes[0].total_fare, 2.1);
+  const discountCall = calls.find((call) => /FROM agency_discounts/i.test(call.sql));
+  assert.deepStrictEqual(discountCall.params, [6]);
+});
+
+test("uses the adult fare when no rider category is sent", async (t) => {
+  const calls = mockSearchWithDiscounts(t, [ttcOnlyRoute], ttcAndMiwayFares, [
+    { agency_id: "ttc", discount_percentage: "36.36" },
+  ]);
+
+  const response = await request(app).post(SEARCH_URL).send(validSearch);
+
+  assert.strictEqual(response.status, 200);
+  assert.strictEqual(response.body.routes[0].total_fare, 3.3);
+  assert.ok(calls.every((call) => !/FROM agency_discounts/i.test(call.sql)));
+});
+
+test("applies the first agency's discount on a One Fare transfer", async (t) => {
+  const miwayToTtc = {
+    ...sampleRoute,
+    agency_1: "miway", route_1: "10",
+    agency_2: "ttc", route_2: "2", depart_2: "08:50:00", arrive_2: "09:10:00",
+    transfer_stop: "Islington Station",
+    total_fare: null,
+  };
+  mockSearchWithDiscounts(t, [miwayToTtc], ttcAndMiwayFares, [
+    { agency_id: "miway", discount_percentage: "50.00" },
+    { agency_id: "ttc", discount_percentage: "36.36" },
+  ]);
+
+  const response = await request(app).post(SEARCH_URL).send({ ...validSearch, category_id: 6 });
+
+  assert.strictEqual(response.status, 200);
+  // The trip starts on MiWay, so the rider pays MiWay's Low-Income fare: $3.50 with 50% off.
+  assert.strictEqual(response.body.routes[0].total_fare, 1.75);
+});
+
+test("shows a free fare when the category rides free (Senior on MiWay)", async (t) => {
+  const miwayOnly = { ...sampleRoute, agency_1: "miway", route_1: "10", total_fare: null };
+  mockSearchWithDiscounts(t, [miwayOnly], ttcAndMiwayFares, [
+    { agency_id: "miway", discount_percentage: "100.00" },
+  ]);
+
+  const response = await request(app).post(SEARCH_URL).send({ ...validSearch, category_id: 5 });
+
+  assert.strictEqual(response.status, 200);
+  assert.strictEqual(response.body.routes[0].total_fare, 0);
+});
+
+test("rejects an unknown rider category without running the search", async (t) => {
+  const calls = mockSearchWithDiscounts(t, [ttcOnlyRoute], ttcAndMiwayFares, [], false);
+
+  for (const categoryId of [999, "abc", -1]) {
+    const response = await request(app).post(SEARCH_URL).send({ ...validSearch, category_id: categoryId });
+    assert.strictEqual(response.status, 400, `category ${categoryId}`);
+    assert.strictEqual(response.body.code, "INVALID_CATEGORY");
+  }
+  assert.ok(calls.every((call) => !/find_routes/.test(call.sql)));
+});
+
+test("applyDiscount rounds the discounted fare to cents", () => {
+  assert.strictEqual(applyDiscount(3.3, 31.82), 2.25);
+  assert.strictEqual(applyDiscount(3.3, 0), 3.3);
+  assert.strictEqual(applyDiscount(3.3, undefined), 3.3);
+  assert.strictEqual(applyDiscount(3.5, 100), 0);
 });

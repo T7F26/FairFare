@@ -36,7 +36,33 @@ function pickAdultPrestoFare(rows) {
   return Number.isFinite(price) ? price : null;
 }
 
-async function attachRouteFares(routes) {
+// Apply a rider category discount (a percentage off the adult fare) and round to cents.
+function applyDiscount(price, discountPercentage) {
+  if (!discountPercentage) return price;
+  const discounted = price * (1 - discountPercentage / 100);
+  return Math.max(0, Math.round(discounted * 100) / 100);
+}
+
+// Look up the rider category's discount for each agency. Adult has no rows, so no discount.
+async function loadCategoryDiscounts(categoryId) {
+  const discounts = new Map();
+  if (categoryId === null || categoryId === undefined) return discounts;
+
+  const result = await pool.query(
+    "SELECT agency_id, discount_percentage FROM agency_discounts WHERE category_id = $1",
+    [categoryId]
+  );
+  for (const row of result.rows) {
+    const pct = Number(row.discount_percentage);
+    if (Number.isFinite(pct)) {
+      discounts.set(String(row.agency_id || "").toLowerCase(), pct);
+    }
+  }
+  return discounts;
+}
+
+async function attachRouteFares(routes, options = {}) {
+  const categoryDiscounts = await loadCategoryDiscounts(options.categoryId);
   const fareResult = await pool.query(
     "SELECT fare_id, price, payment_method, agency_id FROM fares ORDER BY fare_id ASC"
   );
@@ -54,7 +80,8 @@ async function attachRouteFares(routes) {
   for (const [agencyId, rows] of rowsByAgency.entries()) {
     const fare = pickAdultPrestoFare(rows);
     if (fare !== null) {
-      agencyPriceMap.set(agencyId, fare);
+      // Each agency's fare for the chosen rider category.
+      agencyPriceMap.set(agencyId, applyDiscount(fare, categoryDiscounts.get(agencyId)));
     }
   }
 
@@ -116,4 +143,4 @@ async function attachRouteFares(routes) {
   });
 }
 
-module.exports = { attachRouteFares };
+module.exports = { attachRouteFares, applyDiscount };
