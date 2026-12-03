@@ -148,6 +148,7 @@ describe('Review Updates before approval', () => {
 
   it('returns to Import Data from the Review Updates screen', async () => {
     const user = userEvent.setup()
+    fetchMock.mockResolvedValueOnce(Response.json([]))
     fetchMock.mockResolvedValueOnce(noPendingImportResponse())
     render(<App />)
 
