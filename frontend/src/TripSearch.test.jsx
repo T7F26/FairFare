@@ -35,7 +35,19 @@ beforeEach(() => {
       return Response.json([]);
     }
 
-    // 4. Route search API
+    // 4. Rider categories lookup
+    if (url.includes('/api/rider-categories')) {
+      return Response.json([
+        { category_id: 1, category_name: 'Adult' },
+        { category_id: 2, category_name: 'Youth' },
+        { category_id: 3, category_name: 'Student' },
+        { category_id: 4, category_name: 'Post-Secondary Student' },
+        { category_id: 5, category_name: 'Senior' },
+        { category_id: 6, category_name: 'Low-Income' },
+      ]);
+    }
+
+    // 5. Route search API
     if (url.includes('/api/search/routes')) {
       return Response.json({ routes: [] });
     }
@@ -65,7 +77,7 @@ describe('TripSearch', () => {
 
     // Click Search without a starting point
     await user.click(screen.getByRole('button', { name: /Search/i }));
-    
+
     // Verify the missing start error
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(/Enter a starting point/i);
@@ -104,6 +116,16 @@ describe('TripSearch', () => {
       }
       if (url.includes('search/searchbox/v1/forward')) return Response.json({ features: [] });
       if (url.includes('stops/search')) return Response.json([]);
+      if (url.includes('/api/rider-categories')) {
+        return Response.json([
+          { category_id: 1, category_name: 'Adult' },
+          { category_id: 2, category_name: 'Youth' },
+          { category_id: 3, category_name: 'Student' },
+          { category_id: 4, category_name: 'Post-Secondary Student' },
+          { category_id: 5, category_name: 'Senior' },
+          { category_id: 6, category_name: 'Low-Income' },
+        ]);
+      }
       if (url.includes('/api/search/routes')) {
         return new Response(JSON.stringify({ message: "No routes found for this time." }), { status: 404 });
       }
@@ -115,7 +137,7 @@ describe('TripSearch', () => {
 
     await user.type(screen.getByLabelText('From'), 'Start');
     await user.click(await screen.findByText(/Start Point/i));
-    
+
     await user.type(screen.getByLabelText('To'), 'End');
     await user.click(await screen.findByText(/End Point/i));
 
@@ -189,5 +211,71 @@ describe('TripSearch', () => {
     await user.click(screen.getByRole('button', { name: /^Search$/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/No routes found for this time/i);
     expect(screen.queryByText('Available Routes')).not.toBeInTheDocument();
+  });
+
+  it('defaults to Adult and sends the selected rider category_id with the search', async () => {
+    const defaultMock = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (url, options) => {
+      if (url.includes('/api/rider-categories')) {
+        return Response.json([
+          { category_id: 1, category_name: 'Adult' },
+          { category_id: 2, category_name: 'Youth' },
+          { category_id: 3, category_name: 'Student' },
+          { category_id: 4, category_name: 'Post-Secondary Student' },
+          { category_id: 5, category_name: 'Senior' },
+          { category_id: 6, category_name: 'Low-Income' },
+        ]);
+      }
+      if (url.includes('/api/search/routes')) {
+        return Response.json({
+          routes: [
+            {
+              route_1: '1',
+              start_stop_name: 'Union Station',
+              end_stop_name: 'End Point',
+              depart_1: '08:05:00',
+              arrive_1: '08:30:00',
+              total_fare: 2.1,
+            },
+          ],
+        });
+      }
+      return defaultMock(url, options);
+    });
+
+    const user = userEvent.setup();
+    render(<TripSearch />);
+
+    const categorySelect = await screen.findByLabelText(/Rider category/i);
+    expect(categorySelect).toHaveValue('1');
+    expect(
+      Array.from(categorySelect.options).map((opt) => opt.text)
+    ).toEqual([
+      'Adult',
+      'Youth',
+      'Student',
+      'Post-Secondary Student',
+      'Senior',
+      'Low-Income',
+    ]);
+
+    await user.selectOptions(categorySelect, '6');
+    expect(categorySelect).toHaveValue('6');
+
+    await user.type(screen.getByLabelText('From'), 'Union');
+    await user.click(await screen.findByText(/Union Station/i));
+    await user.type(screen.getByLabelText('To'), 'End');
+    await user.click(await screen.findByText(/End Point/i));
+
+    await user.click(screen.getByRole('button', { name: /Search/i }));
+
+    await waitFor(() => {
+      const searchCall = fetchMock.mock.calls.find(([url]) =>
+        url.includes('/api/search/routes')
+      );
+      expect(searchCall).toBeDefined();
+      const body = JSON.parse(searchCall[1].body);
+      expect(body.category_id).toBe(6);
+    });
   });
 });
