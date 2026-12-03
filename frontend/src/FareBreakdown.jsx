@@ -1,7 +1,7 @@
 // Fare Breakdown screen (See Fare per Agency story, task #79).
 // Shows the fare each agency charges on the chosen route, then the total.
-// Each agency's fare comes from task #82 as route.agency_fares,
-// a list like [{ agency_id: 'ttc', fare: 3.30 }, { agency_id: 'gotransit', fare: 5.15 }].
+// Each agency's fare comes from task #82 as route.fare_breakdown,
+// a list like [{ type: 'agency', agency_id: 'ttc', amount: 3.30 }, { type: 'discount', description: '...', amount: -3.30 }].
 import './FareBreakdown.css'
 
 const AGENCY_NAMES = {
@@ -22,28 +22,18 @@ function formatFare(fare) {
   if (fare === null || fare === undefined || fare === '') {
     return 'Fare not available'
   }
-  return `$${Number(fare).toFixed(2)}`
-}
-
-// One row per agency on the route, in the order the route uses them.
-function getAgencyRows(route) {
-  const agencyIds = [route.agency_1, route.agency_2].filter(Boolean)
-  const uniqueIds = [...new Set(agencyIds.map((id) => String(id).toLowerCase()))]
-  const agencyFares = Array.isArray(route.agency_fares) ? route.agency_fares : []
-
-  return uniqueIds.map((agencyId) => {
-    const match = agencyFares.find(
-      (item) => String(item.agency_id || '').toLowerCase() === agencyId
-    )
-    return { agencyId, fare: match ? match.fare : null }
-  })
+  // Handle negative amounts for discounts properly
+  const num = Number(fare);
+  if (num < 0) {
+    return `-$${Math.abs(num).toFixed(2)}`;
+  }
+  return `$${num.toFixed(2)}`
 }
 
 export default function FareBreakdown({ route, onBack }) {
   if (!route) return null
 
-  const rows = getAgencyRows(route)
-  const agencyList = rows.map((row) => agencyName(row.agencyId)).join(' + ')
+  const breakdown = Array.isArray(route.fare_breakdown) ? route.fare_breakdown : []
   const routeName = route.route_2
     ? `${route.route_1} then ${route.route_2}`
     : route.route_1 || 'Transit Route'
@@ -57,17 +47,39 @@ export default function FareBreakdown({ route, onBack }) {
 
       <h2>
         Fare breakdown - {routeName}
-        {agencyList && ` (${agencyList})`}
       </h2>
 
       <table className="fare-breakdown-table">
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.agencyId}>
-              <th scope="row">{agencyName(row.agencyId)} fare</th>
-              <td>{formatFare(row.fare)}</td>
+          {breakdown.length === 0 && (
+            <tr>
+              <th scope="row">Fare data</th>
+              <td>Not available</td>
             </tr>
-          ))}
+          )}
+
+          {breakdown.map((line, index) => {
+            if (line.type === 'agency') {
+              return (
+                <tr key={`agency-${line.agency_id}-${index}`}>
+                  <th scope="row">{agencyName(line.agency_id)} fare</th>
+                  <td>{formatFare(line.amount)}</td>
+                </tr>
+              )
+            }
+            
+            if (line.type === 'discount') {
+              return (
+                <tr key={`discount-${index}`} className="fare-breakdown-discount">
+                  <th scope="row">{line.description || 'Discount'}</th>
+                  <td>{formatFare(line.amount)}</td>
+                </tr>
+              )
+            }
+            
+            return null
+          })}
+
           <tr className="fare-breakdown-total">
             <th scope="row">Total</th>
             <td>{formatFare(route.total_fare)}</td>

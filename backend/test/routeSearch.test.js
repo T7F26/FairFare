@@ -24,7 +24,7 @@ const sampleRoute = {
   agency_1: "ttc", route_1: "1", depart_1: "08:05:00", arrive_1: "08:40:00",
   agency_2: null, route_2: null, depart_2: null, arrive_2: null,
   transfer_stop: null, start_stop_name: "Scarborough Centre Station", end_stop_name: "Union Station",
-  total_fare: null,
+  total_fare: null, fare_breakdown:[]
 };
 
 // Replace the database call and remember what the route sent to it.
