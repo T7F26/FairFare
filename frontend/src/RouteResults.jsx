@@ -1,7 +1,7 @@
 
 import './RouteResults.css';
 
-// Shows a route's total fare like $3.30 (story R17, task #74).
+// Shows a route's total fare like $3.30 (See Total Fare story, task #74).
 // The total is worked out by the fare arithmetic tasks (#75 and #76) and sent as total_fare.
 function formatFare(totalFare) {
   if (totalFare === null || totalFare === undefined || totalFare === '') {
