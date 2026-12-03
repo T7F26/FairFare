@@ -1,11 +1,13 @@
+"use strict";
+
 const pool = require("./db");
 
 const ONE_FARE_AGENCIES = new Set([
   "ttc",
   "miway",
   "yrt",
-  "brampton",
-  "durham",
+  "brampton_transit",
+  "durham_region_transit",
   "gotransit",
 ]);
 
@@ -23,7 +25,6 @@ function pickAdultPrestoFare(rows) {
 
   const candidates = adultRows.length > 0 ? adultRows : rows;
 
-  // Prefer PRESTO / payment_method 0 if multiple adult candidates exist
   const prestoCandidate = candidates.find(
     (row) =>
       /presto/i.test(String(row.fare_id || "")) ||
@@ -85,7 +86,6 @@ async function attachRouteFares(routes) {
       };
     }
 
-    // Same agency on both legs: one fare, not two
     if (agency1 === agency2) {
       return {
         ...route,
@@ -93,15 +93,21 @@ async function attachRouteFares(routes) {
       };
     }
 
-    // Cross-agency transfer: One Fare applies across participating GTA agencies
-    let transferDiscount = 0;
     if (ONE_FARE_AGENCIES.has(agency1) && ONE_FARE_AGENCIES.has(agency2)) {
-      transferDiscount = Math.min(leg1Fare, leg2Fare);
+      let oneFareTotal = leg1Fare;
+      if (agency1 === "gotransit") {
+        oneFareTotal = leg1Fare;
+      } else if (agency2 === "gotransit") {
+        oneFareTotal = leg2Fare;
+      }
+
+      return {
+        ...route,
+        total_fare: Number(Math.max(0, oneFareTotal).toFixed(2)),
+      };
     }
 
-    const totalFare = Number(
-      Math.max(0, leg1Fare + leg2Fare - transferDiscount).toFixed(2)
-    );
+    const totalFare = Number(Math.max(0, leg1Fare + leg2Fare).toFixed(2));
 
     return {
       ...route,

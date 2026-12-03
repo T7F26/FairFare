@@ -118,13 +118,13 @@ test("returns SEARCH_FAILED when the database search fails", async (t) => {
   });
 });
 
-test("picks adult PRESTO fare and applies One Fare across GTA agencies", async (t) => {
+test("picks adult PRESTO fare and charges first agency for One Fare transfers", async (t) => {
   const transferRoute = {
-    agency_1: "ttc", route_1: "1", depart_1: "08:05:00", arrive_1: "08:40:00",
-    agency_2: "miway", route_2: "10", depart_2: "08:45:00", arrive_2: "09:15:00",
+    agency_1: "miway", route_1: "10", depart_1: "08:05:00", arrive_1: "08:40:00",
+    agency_2: "ttc", route_2: "1", depart_2: "08:45:00", arrive_2: "09:15:00",
     transfer_stop: "Islington Station",
-    start_stop_name: "Yonge-Bloor Station",
-    end_stop_name: "Square One",
+    start_stop_name: "Square One",
+    end_stop_name: "Yonge-Bloor Station",
     total_fare: null,
   };
 
@@ -139,7 +139,30 @@ test("picks adult PRESTO fare and applies One Fare across GTA agencies", async (
   const response = await request(app).post(SEARCH_URL).send(validSearch);
 
   assert.strictEqual(response.status, 200);
-  assert.strictEqual(response.body.routes[0].total_fare, 3.3);
+  assert.strictEqual(response.body.routes[0].total_fare, 3.1);
+});
+
+test("charges GO Transit fare when GO is one of the One Fare agencies", async (t) => {
+  const goTransferRoute = {
+    agency_1: "ttc", route_1: "1", depart_1: "08:05:00", arrive_1: "08:30:00",
+    agency_2: "gotransit", route_2: "LW", depart_2: "08:35:00", arrive_2: "09:05:00",
+    transfer_stop: "Union Station",
+    start_stop_name: "Bloor-Yonge Station",
+    end_stop_name: "Exhibition GO",
+    total_fare: null,
+  };
+
+  const fares = [
+    { fare_id: "ttc_adult_presto", agency_id: "ttc", price: "3.30", payment_method: 0 },
+    { fare_id: "go_adult_presto", agency_id: "gotransit", price: "6.40", payment_method: 0 },
+  ];
+
+  mockSearchWithFares(t, [goTransferRoute], fares);
+
+  const response = await request(app).post(SEARCH_URL).send(validSearch);
+
+  assert.strictEqual(response.status, 200);
+  assert.strictEqual(response.body.routes[0].total_fare, 6.4);
 });
 
 test("charges one fare when both legs use the same agency", async (t) => {
