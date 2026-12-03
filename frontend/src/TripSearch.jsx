@@ -2,10 +2,12 @@
 // Task #57: "From" field on Trip Search.
 // Task #63: "To" field on Trip Search reusing StartingPointInput.
 // Task #418: Rider category dropdown on Trip Search.
+// Task #79: Fare Breakdown screen for a chosen route (See Fare per Agency story).
 
 import { useEffect, useState } from 'react'
 import StartingPointInput from './StartingPointInput.jsx'
 import RouteResults from './RouteResults.jsx'
+import FareBreakdown from './FareBreakdown.jsx'
 import './TripSearch.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -32,6 +34,8 @@ export default function TripSearch() {
   const [invalidField, setInvalidField] = useState('')
   const [isSearching, setIsSearching] = useState(false)
   const [results, setResults] = useState([])
+  // The route whose fare breakdown is open (#79), or null to show the route list.
+  const [fareBreakdownRoute, setFareBreakdownRoute] = useState(null)
 
   useEffect(() => {
     let isCurrent = true
@@ -64,6 +68,7 @@ export default function TripSearch() {
     setInvalidField('')
     // Clear routes from an earlier search so they don't stay on screen if this one fails.
     setResults([])
+    setFareBreakdownRoute(null)
     if (!startingPoint) {
       setError('Enter a starting point')
       setInvalidField('from')
@@ -164,7 +169,19 @@ export default function TripSearch() {
         </button>
       </form>
 
-      {results.length > 0 && <RouteResults routes={results} />}
+      {fareBreakdownRoute ? (
+        <FareBreakdown
+          route={fareBreakdownRoute}
+          onBack={() => setFareBreakdownRoute(null)}
+        />
+      ) : (
+        results.length > 0 && (
+          <RouteResults
+            routes={results}
+            onShowFareBreakdown={setFareBreakdownRoute}
+          />
+        )
+      )}
     </div>
   )
 }
