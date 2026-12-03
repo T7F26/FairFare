@@ -13,6 +13,7 @@ function formatFare(totalFare) {
 export default function RouteResults({
   routes = [],
   onSelectRoute,
+  onShowFareBreakdown,
 }) {
   return (
     <section className="route-results">
@@ -94,6 +95,15 @@ export default function RouteResults({
                       {route.arrive_2 || 'N/A'}
                     </p>
                   </div>
+                )}
+
+                {onShowFareBreakdown && (
+                  <button
+                    type="button"
+                    onClick={() => onShowFareBreakdown(route)}
+                  >
+                    See fare breakdown
+                  </button>
                 )}
 
                 {onSelectRoute && (
