@@ -69,7 +69,7 @@ async function attachRouteFares(routes, options = {}) {
   }
 
   const fareResult = await pool.query(
-    'SELECT fare_id, price, payment_method, agency_id FROM fares WHERE LOWER(agency_id) = ANY($1) ORDER BY fare_id ASC',
+    'SELECT fare_id, price, payment_method, agency_id FROM fares WHERE agency_id = ANY($1) ORDER BY fare_id ASC',
     [Array.from(agencyIds)]
   );
 
@@ -95,9 +95,8 @@ async function attachRouteFares(routes, options = {}) {
     const agency2 = route.agency_2 ? String(route.agency_2).toLowerCase() : null;
     
     const leg1Fare = agency1 ? agencyPriceMap.get(agency1) : undefined;
-    const leg2Fare = agency2 ? agencyPriceMap.get(agency2) : undefined; // FIXED typo
+    const leg2Fare = agency2 ? agencyPriceMap.get(agency2) : undefined; 
 
-    // FIXED: If either leg has no fare, the whole route total is null
     if (leg1Fare === undefined || (agency2 && leg2Fare === undefined)) {
       return {
         ...route,
@@ -112,14 +111,10 @@ async function attachRouteFares(routes, options = {}) {
     breakdown.push({ agency_id: agency1, amount: Number(leg1Fare.toFixed(2)), type: 'agency' });
     total += leg1Fare;
 
-    if (agency2 && leg2Fare !== undefined) {
-      if (agency1 === agency2) {
-        // Same agency, no extra charge for the transfer
-        breakdown.push({ agency_id: agency2, amount: 0, type: 'agency' });
-      } else if (ONE_FARE_AGENCIES.has(agency1) && ONE_FARE_AGENCIES.has(agency2)) {
+    if (agency2 && leg2Fare !== undefined && agency1 !== agency2) {
+      if (ONE_FARE_AGENCIES.has(agency1) && ONE_FARE_AGENCIES.has(agency2)) {
         breakdown.push({ agency_id: agency2, amount: Number(leg2Fare.toFixed(2)), type: 'agency' });
         
-        // FIXED: Charge first agency's fare, unless GO Transit is involved.
         let oneFareTotal = leg1Fare;
         if (agency1 === "gotransit") {
           oneFareTotal = leg1Fare;
