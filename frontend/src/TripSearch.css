@@ -31,6 +31,7 @@
   border: 1px solid #ccc;
   border-radius: 4px;
   background-color: #fff;
+   color: #222;
 }
 
 .trip-search button[type="submit"] {
@@ -63,3 +64,4 @@
   outline-color: #d32f2f;
   background-color: #fff5f5;
 }
+
