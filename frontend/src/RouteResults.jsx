@@ -1,5 +1,6 @@
 import './RouteResults.css';
 import formatTravelTime from './formatTravelTime.js';
+import getRouteAgencies from './routeAgencies.js';
 
 // Shows a route's total fare like $3.30 (See Total Fare story, task #74).
 // The total is worked out by the fare arithmetic tasks (#75 and #76) and sent as total_fare.
@@ -28,6 +29,7 @@ export default function RouteResults({
             const hasTransfer = Boolean(
               route.route_2 || route.agency_2
             );
+            const agencies = getRouteAgencies(route);
 
             return (
               <article
@@ -35,9 +37,20 @@ export default function RouteResults({
                 key={route.id ?? index}
               >
                 <div className="route-card-header">
-                  <h3>
-                    {route.route_1 || 'Transit Route'}
-                  </h3>
+                  <div>
+                    <h3>
+                      {route.route_1 || 'Transit Route'}
+                    </h3>
+                    {agencies.length > 0 && (
+                      <ul className="agency-labels" aria-label="Agencies used">
+                        {agencies.map((agency, position) => (
+                          <li className="agency-label" key={`${agency}-${position}`}>
+                            {agency}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                   <div className="route-summary">
                     <p className="route-time" aria-label="Travel time">
                       {formatTravelTime(route.travel_time_minutes)}
