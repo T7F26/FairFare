@@ -368,7 +368,7 @@ app.post("/api/search/routes", async (req, res) => {
       });
     }
 
-    const routesWithFares = await attachRouteFares(result.rows, { categoryId, payment_method });
+    const routesWithFares = await attachRouteFares(result.rows, { categoryId, paymentMethod: payment_method });
     return res.status(200).json({ routes: routesWithFares });
   } catch (error) {
     console.error("Route search failed: ", error);
