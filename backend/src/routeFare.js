@@ -56,6 +56,13 @@ async function loadCategoryDiscounts(categoryId) {
   return discounts;
 }
 
+function calculateMinutesBetween(time1, time2){
+  if(!time1 || !time2) return 0;
+  const [h1, m1] = time1.split(':').map(Number);
+  const [h2, m2] = time2.split(':').map(Number);
+  return (h2 * 60 + m2) - (h1 * 60 + m1);
+}
+
 async function attachRouteFares(routes, options = {}) {
   if (!routes || routes.length === 0) return [];
   const categoryDiscounts = await loadCategoryDiscounts(options.categoryId);
@@ -112,33 +119,43 @@ async function attachRouteFares(routes, options = {}) {
     total += leg1Fare;
 
     if (agency2 && leg2Fare !== undefined && agency1 !== agency2) {
-      if (ONE_FARE_AGENCIES.has(agency1) && ONE_FARE_AGENCIES.has(agency2)) {
-        breakdown.push({ agency_id: agency2, amount: Number(leg2Fare.toFixed(2)), type: 'agency' });
-        
+      const transferMinutes = calculateMinutesBetween(route.depart_1, route.depart_2);
+      const isPresto = options.paymentMethod !== 'cash';
+      const isGoTransit = agency1 === "gotransit" || agency2 === "gotransit";
+      const timeLimit = agency1==="gotransit" ? 180 : 120;
+      const isOneFareEligible = ONE_FARE_AGENCIES.has(agency1) && ONE_FARE_AGENCIES.has(agency2) && isPresto && transferMinutes <= timeLimit;
+      if(isOneFareEligible && !isGoTransit){
+        breakdown.push({
+          type:'transfer',
+          from_agency: agency1,
+          to_agency: agency2,
+          amount: 0
+        });
+      }else if(isOneFareEligible && isGoTransit){
+        breakdown.push({agency_id: agency2, amount: Number(leg2Fare.toFixed(2)), type:'agency'});
         let oneFareTotal = leg1Fare;
-        if (agency1 === "gotransit") {
-          oneFareTotal = leg1Fare;
-        } else if (agency2 === "gotransit") {
-          oneFareTotal = leg2Fare;
-        }
-
-        const sumFare = leg1Fare + leg2Fare;
-        const discount = sumFare - oneFareTotal;
-
-        if (discount > 0.001) {
+        if(agency1 === "gotransit") oneFareTotal = leg1Fare;
+        else if (agency2 === "gotransit") oneFareTotal = leg2Fare;
+        
+        const discount = (leg1Fare + leg2Fare) - oneFareTotal;
+        if(discount > 0.001){
           breakdown.push({
+            type: 'discount',
             description: 'One Fare Transfer Discount',
             amount: Number(-discount.toFixed(2)),
-            type: 'discount',
           });
         }
         total = oneFareTotal;
-      } else {
-        breakdown.push({ agency_id: agency2, amount: Number(leg2Fare.toFixed(2)), type: 'agency' });
+      }else {
+        breakdown.push({
+          type: 'transfer',
+          from_agency: agency1,
+          to_agency: agency2,
+          amount: Number(leg2Fare.toFixed(2))
+        });
         total += leg2Fare;
       }
     }
-
     return {
       ...route,
       fare_breakdown: breakdown,
