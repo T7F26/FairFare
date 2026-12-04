@@ -63,11 +63,33 @@ async function loadCategoryDiscounts(categoryId) {
   return { discounts, categoryName };
 }
 
-function calculateMinutesBetween(time1, time2){
-  if(!time1 || !time2) return 0;
-  const [h1, m1] = time1.split(':').map(Number);
-  const [h2, m2] = time2.split(':').map(Number);
+function calculateMinutesBetween(time1, time2) {
+  if (!time1 || !time2) return 0;
+  const [h1, m1] = time1.split(":").map(Number);
+  const [h2, m2] = time2.split(":").map(Number);
   return (h2 * 60 + m2) - (h1 * 60 + m1);
+}
+
+function parseTimeToMinutes(timeStr) {
+  if (typeof timeStr !== "string" || !timeStr.trim()) return null;
+  const parts = timeStr.trim().split(":").map(Number);
+  if (parts.length < 2 || parts.some((n) => !Number.isFinite(n))) return null;
+  const [hours, minutes] = parts;
+  return hours * 60 + minutes;
+}
+
+function calculateTripTravelTimeMinutes(route) {
+  const departMinutes = parseTimeToMinutes(route?.depart_1);
+  const arrivalStr = route?.arrive_2 || route?.arrive_1;
+  const arriveMinutes = parseTimeToMinutes(arrivalStr);
+
+  if (departMinutes === null || arriveMinutes === null) return null;
+
+  let diff = arriveMinutes - departMinutes;
+  if (diff < 0) {
+    diff += 24 * 60;
+  }
+  return diff;
 }
 
 const toCents = (amount) => Math.round(amount * 100) / 100;
@@ -125,7 +147,7 @@ function priceRoute(route, prices, options) {
   return { breakdown, total: toCents(Math.max(0, total)) };
 }
 
-// Adds fare_breakdown and total_fare to each route.
+// Adds fare_breakdown, total_fare, and travel_time_minutes to each route.
 // The agency lines show the regular (adult) fares. For a discounted rider category,
 // one more line shows the category discount, so the lines always add up to the total.
 async function attachRouteFares(routes, options = {}) {
@@ -136,7 +158,12 @@ async function attachRouteFares(routes, options = {}) {
     if (route.agency_1) agencyIds.add(String(route.agency_1).toLowerCase());
     if (route.agency_2) agencyIds.add(String(route.agency_2).toLowerCase());
   }
-  const noFare = (route) => ({ ...route, fare_breakdown: [], total_fare: null });
+  const noFare = (route) => ({
+    ...route,
+    travel_time_minutes: calculateTripTravelTimeMinutes(route),
+    fare_breakdown: [],
+    total_fare: null,
+  });
   if (agencyIds.size === 0) return routes.map(noFare);
 
   const fareResult = await pool.query(
@@ -180,10 +207,11 @@ async function attachRouteFares(routes, options = {}) {
 
     return {
       ...route,
+      travel_time_minutes: calculateTripTravelTimeMinutes(route),
       fare_breakdown: breakdown,
       total_fare: discounted.total,
     };
   });
 }
 
-module.exports = { attachRouteFares, applyDiscount };
+module.exports = { attachRouteFares, applyDiscount, calculateTripTravelTimeMinutes };

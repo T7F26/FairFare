@@ -71,5 +71,46 @@ test("keeps the route details and only adds total_fare", async (t) => {
 
   const [route] = await attachRouteFares([original]);
 
-  assert.deepStrictEqual(route, { ...original, fare_breakdown: [{agency_id: "ttc", amount: 3.30, type: "agency"}], total_fare: 3.3 });
+  assert.deepStrictEqual(route, {
+    ...original,
+    travel_time_minutes: null,
+    fare_breakdown: [{ agency_id: "ttc", amount: 3.30, type: "agency" }],
+    total_fare: 3.3,
+  });
+});
+
+test("calculates travel time in minutes for a single-leg trip", async (t) => {
+  mockFares(t);
+
+  const [route] = await attachRouteFares([
+    { ...leg("ttc"), depart_1: "08:00:00", arrive_1: "08:45:00" },
+  ]);
+
+  assert.strictEqual(route.travel_time_minutes, 45);
+});
+
+test("calculates total travel time using arrive_2 for multi-leg trips", async (t) => {
+  mockFares(t);
+
+  const [route] = await attachRouteFares([
+    {
+      ...leg("ttc", "gotransit"),
+      depart_1: "08:00:00",
+      arrive_1: "08:30:00",
+      depart_2: "08:40:00",
+      arrive_2: "09:15:00",
+    },
+  ]);
+
+  assert.strictEqual(route.travel_time_minutes, 75);
+});
+
+test("handles trips crossing midnight", async (t) => {
+  mockFares(t);
+
+  const [route] = await attachRouteFares([
+    { ...leg("ttc"), depart_1: "23:45:00", arrive_1: "00:15:00" },
+  ]);
+
+  assert.strictEqual(route.travel_time_minutes, 30);
 });
