@@ -1,4 +1,3 @@
-
 import './RouteResults.css';
 import formatTravelTime from './formatTravelTime.js';
 
