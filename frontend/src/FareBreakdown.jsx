@@ -1,7 +1,7 @@
-// Fare Breakdown screen (See Fare per Agency story, task #79).
-// Shows the fare each agency charges on the chosen route, then the total.
+// Fare Breakdown screen (See Fare per Agency story, task #79; See Transfer Cost story, task #84).
+// Shows the fare each agency charges on the chosen route, transfer lines, discounts, and the total.
 // Each agency's fare comes from task #82 as route.fare_breakdown,
-// a list like [{ type: 'agency', agency_id: 'ttc', amount: 3.30 }, { type: 'discount', description: '...', amount: -3.30 }].
+// A list like [{ type: 'agency', agency_id: 'ttc', amount: 3.30 }, { type: 'discount', description: '...', amount: -3.30 }].
 import './FareBreakdown.css'
 
 const AGENCY_NAMES = {
@@ -23,11 +23,30 @@ function formatFare(fare) {
     return 'Fare not available'
   }
   // Handle negative amounts for discounts properly
-  const num = Number(fare);
+  const num = Number(fare)
+  if (Number.isNaN(num)) {
+    return 'Fare not available'
+  }
   if (num < 0) {
-    return `-$${Math.abs(num).toFixed(2)}`;
+    return `-$${Math.abs(num).toFixed(2)}`
   }
   return `$${num.toFixed(2)}`
+}
+
+function formatTransferValue(line) {
+  if (line.free === true || Number(line.amount) === 0) {
+    return 'Free under One Fare'
+  }
+  return formatFare(line.amount)
+}
+
+function transferLabel(line) {
+  if (line.label) return line.label
+  if (line.description) return line.description
+  if (line.from_agency && line.to_agency) {
+    return `Transfer (${agencyName(line.from_agency)} → ${agencyName(line.to_agency)})`
+  }
+  return 'Transfer'
 }
 
 export default function FareBreakdown({ route, onBack }) {
@@ -67,7 +86,16 @@ export default function FareBreakdown({ route, onBack }) {
                 </tr>
               )
             }
-            
+
+            if (line.type === 'transfer') {
+              return (
+                <tr key={`transfer-${index}`} className="fare-breakdown-transfer">
+                  <th scope="row">{transferLabel(line)}</th>
+                  <td>{formatTransferValue(line)}</td>
+                </tr>
+              )
+            }
+
             if (line.type === 'discount') {
               return (
                 <tr key={`discount-${index}`} className="fare-breakdown-discount">
@@ -76,7 +104,7 @@ export default function FareBreakdown({ route, onBack }) {
                 </tr>
               )
             }
-            
+
             return null
           })}
 
