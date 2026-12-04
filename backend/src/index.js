@@ -321,7 +321,7 @@ app.get("/api/stops/search", async (req, res) => {
 
 app.post("/api/search/routes", async (req, res) => {
   try {
-    const { start_lat, start_lon, end_lat, end_lon, departure_time, travel_date, category_id } = req.body;
+    const { start_lat, start_lon, end_lat, end_lon, departure_time, travel_date, category_id, payment_method } = req.body;
     const parsedStartLat = Number(start_lat);
     const parsedStartLon = Number(start_lon);
     const parsedEndLat = Number(end_lat);
@@ -368,7 +368,7 @@ app.post("/api/search/routes", async (req, res) => {
       });
     }
 
-    const routesWithFares = await attachRouteFares(result.rows, { categoryId });
+    const routesWithFares = await attachRouteFares(result.rows, { categoryId, paymentMethod: payment_method });
     return res.status(200).json({ routes: routesWithFares });
   } catch (error) {
     console.error("Route search failed: ", error);
