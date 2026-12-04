@@ -1,5 +1,6 @@
 // Agency labels for a route option, in the order the rider uses them (See Agencies Used story, task #96).
-// Uses agency_1 then agency_2 from the route search. The same agency twice in a row is shown once.
+// Uses agency_1, then agency_mid (the middle ride of a 2-transfer trip), then agency_2 from the route search.
+// The same agency twice in a row is shown once.
 
 const AGENCY_NAMES = {
   ttc: 'TTC',
@@ -18,7 +19,7 @@ export default function getRouteAgencies(route) {
   if (!route) return []
 
   const labels = []
-  for (const agencyId of [route.agency_1, route.agency_2]) {
+  for (const agencyId of [route.agency_1, route.agency_mid, route.agency_2]) {
     if (!agencyId) continue
     const label = agencyLabel(agencyId)
     if (labels[labels.length - 1] !== label) {
