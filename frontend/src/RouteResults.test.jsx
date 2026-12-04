@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import RouteResults from './RouteResults.jsx';
 import { calculateTripTravelTimeMinutes } from '../../backend/src/routeFare.js';
 
-// Unit tests for See Total Fare & See Travel Time.
+// Unit tests for See Total Fare, See Travel Time, and See Agencies Used.
 
 const route = (overrides) => ({
   agency_1: 'ttc', route_1: '1', depart_1: '08:05:00', arrive_1: '08:40:00',
@@ -137,5 +137,119 @@ describe('RouteResults travel time (#93)', () => {
       'Time not available',
       'Time not available',
     ]);
+  });
+});
+
+function agencyLabels(card) {
+  const list = within(card).getByRole('list', { name: 'Agencies used' });
+  return within(list).getAllByRole('listitem').map((label) => label.textContent);
+}
+
+describe('RouteResults agencies used (#97)', () => {
+  it('shows exactly one TTC label on a TTC-only route', () => {
+    render(<RouteResults routes={[route()]} />);
+
+    expect(agencyLabels(screen.getByRole('article'))).toEqual(['TTC']);
+  });
+
+  it.each([
+    ['ttc', 'gotransit', ['TTC', 'GO Transit']],
+    ['gotransit', 'ttc', ['GO Transit', 'TTC']],
+  ])('shows %s to %s in travel order', (agency_1, agency_2, expectedLabels) => {
+    render(<RouteResults routes={[route({ agency_1, agency_2, route_2: '2' })]} />);
+
+    expect(agencyLabels(screen.getByRole('article'))).toEqual(expectedLabels);
+  });
+
+  it('shows all three agencies in travel order on a two-transfer route card', () => {
+    render(
+      <RouteResults
+        routes={[route({
+          agency_1: 'ttc', route_1: '1',
+          agency_mid: 'miway', route_mid: '26',
+          agency_2: 'gotransit', route_2: 'LW',
+        })]}
+      />
+    );
+
+    expect(agencyLabels(screen.getByRole('article'))).toEqual(['TTC', 'MiWay', 'GO Transit']);
+  });
+
+  it.each([
+    ['first two', 'ttc'],
+    ['last two', 'gotransit'],
+  ])('shows one label for the %s consecutive legs when they share an agency', (_legs, agency_mid) => {
+    render(
+      <RouteResults
+        routes={[route({
+          agency_1: 'ttc', route_1: '1',
+          agency_mid, route_mid: '21',
+          agency_2: 'gotransit', route_2: 'LW',
+        })]}
+      />
+    );
+
+    expect(agencyLabels(screen.getByRole('article'))).toEqual(['TTC', 'GO Transit']);
+  });
+
+  it('keeps the agency labels associated with their individual route cards', () => {
+    render(
+      <RouteResults
+        routes={[
+          route({ route_1: '939' }),
+          route({ route_1: 'LW', agency_1: 'gotransit', route_2: '97', agency_2: 'ttc' }),
+          route({ route_1: '103', agency_1: 'miway' }),
+        ]}
+      />
+    );
+
+    const cards = screen.getAllByRole('article');
+    expect(cards.map((card) => ({
+      routeName: within(card).getByRole('heading', { level: 3 }).textContent,
+      labels: agencyLabels(card),
+    }))).toEqual([
+      { routeName: '939', labels: ['TTC'] },
+      { routeName: 'LW then 97', labels: ['GO Transit', 'TTC'] },
+      { routeName: '103', labels: ['MiWay'] },
+    ]);
+  });
+
+  it('shows a single label for consecutive legs on different routes of the same agency', () => {
+    render(<RouteResults routes={[route({ agency_2: 'ttc', route_2: '97' })]} />);
+
+    expect(agencyLabels(screen.getByRole('article'))).toEqual(['TTC']);
+  });
+
+  it.each([
+    ['ttc', 'TTC'],
+    ['gotransit', 'GO Transit'],
+    ['miway', 'MiWay'],
+    ['yrt', 'YRT'],
+    ['brampton_transit', 'Brampton Transit'],
+    ['durham_region_transit', 'Durham Region Transit'],
+  ])('displays the human-readable label for %s', (agency_1, expectedLabel) => {
+    render(<RouteResults routes={[route({ agency_1 })]} />);
+
+    expect(agencyLabels(screen.getByRole('article'))).toEqual([expectedLabel]);
+  });
+
+  it('does not render an agency list when both agency values are missing', () => {
+    render(<RouteResults routes={[route({ agency_1: undefined, agency_2: null })]} />);
+
+    const card = within(screen.getByRole('article'));
+    expect(card.getByRole('heading', { name: '1' }).textContent).toBe('1');
+    expect(card.queryByRole('list', { name: 'Agencies used' })).toBeNull();
+  });
+
+  it('shows the second agency without a placeholder when the first agency is empty', () => {
+    render(<RouteResults routes={[route({ agency_1: '', agency_2: 'gotransit', route_2: 'LW' })]} />);
+
+    expect(agencyLabels(screen.getByRole('article'))).toEqual(['GO Transit']);
+  });
+
+  it('normalizes mixed-case IDs without changing their order', () => {
+    render(<RouteResults routes={[route({ agency_1: 'TtC', agency_2: 'GoTrAnSiT', route_2: 'LW' })]} />);
+
+    expect(agencyLabels(screen.getByRole('article'))).toEqual(['TTC', 'GO Transit']);
   });
 });
