@@ -40,6 +40,7 @@ export default function RouteResults({
                   <div>
                     <h3>
                       {route.route_1 || 'Transit Route'}
+                      {route.route_2 ? ` then ${route.route_2}` : ''}
                     </h3>
                     {agencies.length > 0 && (
                       <ul className="agency-labels" aria-label="Agencies used">
