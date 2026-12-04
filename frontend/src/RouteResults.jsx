@@ -29,6 +29,12 @@ export default function RouteResults({
             const hasTransfer = Boolean(
               route.route_2 || route.agency_2
             );
+            const hasMiddleRide = Boolean(
+              route.route_mid ||
+                route.agency_mid ||
+                route.depart_mid ||
+                route.arrive_mid
+            );
             const agencies = getRouteAgencies(route);
 
             return (
@@ -86,6 +92,30 @@ export default function RouteResults({
                   <strong>Arrival:</strong>{' '}
                   {route.arrive_1 || 'N/A'}
                 </p>
+
+                {hasMiddleRide && (
+                  <div className="middle-ride-details">
+                    <p>
+                      <strong>Middle agency:</strong>{' '}
+                      {route.agency_mid || 'Unknown'}
+                    </p>
+
+                    <p>
+                      <strong>Middle route:</strong>{' '}
+                      {route.route_mid || 'N/A'}
+                    </p>
+
+                    <p>
+                      <strong>Middle departure:</strong>{' '}
+                      {route.depart_mid || 'N/A'}
+                    </p>
+
+                    <p>
+                      <strong>Middle arrival:</strong>{' '}
+                      {route.arrive_mid || 'N/A'}
+                    </p>
+                  </div>
+                )}
 
                 {hasTransfer && (
                   <div className="transfer-details">
