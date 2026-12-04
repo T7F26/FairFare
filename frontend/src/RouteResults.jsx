@@ -1,5 +1,6 @@
 
 import './RouteResults.css';
+import formatTravelTime from './formatTravelTime.js';
 
 // Shows a route's total fare like $3.30 (See Total Fare story, task #74).
 // The total is worked out by the fare arithmetic tasks (#75 and #76) and sent as total_fare.
@@ -38,9 +39,14 @@ export default function RouteResults({
                   <h3>
                     {route.route_1 || 'Transit Route'}
                   </h3>
-                  <p className="route-fare" aria-label="Total fare">
-                    {formatFare(route.total_fare)}
-                  </p>
+                  <div className="route-summary">
+                    <p className="route-time" aria-label="Travel time">
+                      {formatTravelTime(route.travel_time_minutes)}
+                    </p>
+                    <p className="route-fare" aria-label="Total fare">
+                      {formatFare(route.total_fare)}
+                    </p>
+                  </div>
                 </div>
 
                 <p>

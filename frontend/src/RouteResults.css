@@ -73,3 +73,16 @@
   color: #17365d;
   white-space: nowrap;
 }
+
+/* Travel time beside the total fare (See Travel Time story) */
+.route-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.route-card .route-time {
+  margin: 0;
+  color: #555;
+  white-space: nowrap;
+}
