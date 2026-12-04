@@ -1,4 +1,4 @@
-// Fare Breakdown screen (See Fare per Agency story, task #79; See Transfer Cost story, task #84).
+// Fare Breakdown screen (See Fare per Agency story, task #79; See Transfer Cost story, task #84; See Discount Amount story, task #89).
 // Shows the fare each agency charges on the chosen route, transfer lines, discounts, and the total.
 // Each agency's fare comes from task #82 as route.fare_breakdown,
 // A list like [{ type: 'agency', agency_id: 'ttc', amount: 3.30 }, { type: 'discount', description: '...', amount: -3.30 }].
@@ -49,6 +49,15 @@ function transferLabel(line) {
   return 'Transfer'
 }
 
+function isHiddenDiscount(line) {
+  if (!line) return true
+  const category = String(line.category || line.rider_category || '').trim().toLowerCase()
+  if (category === 'adult') return true
+  if (/^adult\b/i.test(String(line.description || '').trim())) return true
+  const amount = Number(line.amount)
+  return !Number.isFinite(amount) || amount === 0
+}
+
 export default function FareBreakdown({ route, onBack }) {
   if (!route) return null
 
@@ -97,6 +106,7 @@ export default function FareBreakdown({ route, onBack }) {
             }
 
             if (line.type === 'discount') {
+              if (isHiddenDiscount(line)) return null
               return (
                 <tr key={`discount-${index}`} className="fare-breakdown-discount">
                   <th scope="row">{line.description || 'Discount'}</th>
