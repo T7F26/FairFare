@@ -3,7 +3,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import FareBreakdown from './FareBreakdown.jsx';
 import RouteResults from './RouteResults.jsx';
 
-// Unit tests for See Fare per Agency: the Fare Breakdown screen for a chosen route.
+// Unit tests for See Fare per Agency and See Discount Amount (#90):
+// the Fare Breakdown screen for a chosen route.
 
 const route = (overrides) => ({
   agency_1: 'gotransit', route_1: 'LW', depart_1: '08:19:00', arrive_1: '08:34:00',
@@ -25,6 +26,21 @@ const ttcOnly = route({
   agency_1: 'ttc', route_1: '511', agency_2: null, route_2: null, transfer_stop: null,
   fare_breakdown: [{ agency_id: 'ttc', amount: 3.3, type: 'agency' }],
   total_fare: 3.3,
+});
+
+const seniorTtcOnly = route({
+  agency_1: 'ttc', route_1: '511', agency_2: null, route_2: null, transfer_stop: null,
+  fare_breakdown: [
+    { agency_id: 'ttc', amount: 3.3, type: 'agency' },
+    {
+      type: 'discount',
+      kind: 'rider_category',
+      category: 'Senior',
+      description: 'Senior discount',
+      amount: -0.66,
+    },
+  ],
+  total_fare: 2.64,
 });
 
 // The table rows as [label, amount] pairs.
@@ -65,6 +81,54 @@ describe('FareBreakdown', () => {
       ['TTC fare', '$3.30'],
       ['Total', '$3.30'],
     ]);
+  });
+
+  it('shows regular fare, Senior discount, and new total for a Senior rider', () => {
+    render(<FareBreakdown route={seniorTtcOnly} />);
+
+    expect(rows()).toEqual([
+      ['TTC fare', '$3.30'],
+      ['Senior discount', '-$0.66'],
+      ['Total', '$2.64'],
+    ]);
+
+    const regularFare = seniorTtcOnly.fare_breakdown
+      .filter((line) => line.type === 'agency')
+      .reduce((total, line) => total + line.amount, 0);
+    const discountAmount = Math.abs(
+      seniorTtcOnly.fare_breakdown
+        .filter((line) => line.type === 'discount')
+        .reduce((total, line) => total + line.amount, 0)
+    );
+
+    expect((regularFare - discountAmount).toFixed(2)).toBe(
+      seniorTtcOnly.total_fare.toFixed(2)
+    );
+  });
+
+  it('hides Adult or zero-amount discount lines and shows no discount line for Adult', () => {
+    const adultWithHiddenLine = route({
+      agency_1: 'ttc', route_1: '511', agency_2: null, route_2: null, transfer_stop: null,
+      fare_breakdown: [
+        { agency_id: 'ttc', amount: 3.3, type: 'agency' },
+        {
+          type: 'discount',
+          kind: 'rider_category',
+          category: 'Adult',
+          description: 'Adult discount',
+          amount: 0,
+        },
+      ],
+      total_fare: 3.3,
+    });
+
+    render(<FareBreakdown route={adultWithHiddenLine} />);
+
+    expect(rows()).toEqual([
+      ['TTC fare', '$3.30'],
+      ['Total', '$3.30'],
+    ]);
+    expect(screen.queryByText(/adult discount/i)).toBeNull();
   });
 
   it('shows "Not available" when a fare is missing', () => {
