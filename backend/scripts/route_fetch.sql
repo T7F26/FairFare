@@ -1,4 +1,4 @@
--- The return columns changed (agency_mid, route_mid), so the old function is dropped first.
+-- The return columns changed (depart_mid, arrive_mid), so the old function is dropped first.
 drop function if exists find_routes(numeric, numeric, numeric, numeric, varchar, varchar);
 
 create or replace function find_routes(
@@ -9,7 +9,7 @@ returns table(
     agency_1 varchar, route_1 varchar, depart_1 varchar, arrive_1 varchar,
     agency_2 varchar, route_2 varchar, depart_2 varchar, arrive_2 varchar,
     transfer_stop varchar, start_stop_name varchar, end_stop_name varchar,
-    agency_mid varchar, route_mid varchar
+    agency_mid varchar, route_mid varchar, depart_mid varchar, arrive_mid varchar
 ) as $$
 #variable_conflict use_column
 declare
@@ -106,6 +106,8 @@ begin
             es.stop_name::varchar as end_stop_name,
             null::varchar as agency_mid,
             null::varchar as route_mid,
+            null::varchar as depart_mid,
+            null::varchar as arrive_mid,
             (
                 split_part(st1.departure_time, ':', 1)::int * 3600 +
                 split_part(st1.departure_time, ':', 2)::int * 60 +
@@ -179,6 +181,8 @@ begin
             es.stop_name::varchar as end_stop_name,
             null::varchar as agency_mid,
             null::varchar as route_mid,
+            null::varchar as depart_mid,
+            null::varchar as arrive_mid,
             l1.dep1_sec as dep_sec
         from leg1_candidates l1
         join stops s_b
@@ -214,6 +218,7 @@ begin
             r2.agency_id as agency_2,
             r2.route_short_name as route_2,
             t2.route_id as route_2_id,
+            st_b1.departure_time as depart_2,
             st_b2.arrival_time as arrive_2,
             st_b2.stop_id as transfer_2_stop_id,
             s_b2.stop_name as transfer_2_name,
@@ -263,6 +268,8 @@ begin
             es.stop_name::varchar as end_stop_name,
             l2.agency_2::varchar as agency_mid,
             l2.route_2::varchar as route_mid,
+            l2.depart_2::varchar as depart_mid,
+            l2.arrive_2::varchar as arrive_mid,
             l2.dep1_sec as dep_sec
         from leg2_candidates l2
         join stops s_c1
@@ -289,21 +296,21 @@ begin
         agency_1, route_1, depart_1, arrive_1,
         agency_2, route_2, depart_2, arrive_2,
         transfer_stop, start_stop_name, end_stop_name,
-        agency_mid, route_mid
+        agency_mid, route_mid, depart_mid, arrive_mid
     from direct_routes
     union all
     select
         agency_1, route_1, depart_1, arrive_1,
         agency_2, route_2, depart_2, arrive_2,
         transfer_stop, start_stop_name, end_stop_name,
-        agency_mid, route_mid
+        agency_mid, route_mid, depart_mid, arrive_mid
     from transfer_routes
     union all
     select
         agency_1, route_1, depart_1, arrive_1,
         agency_2, route_2, depart_2, arrive_2,
         transfer_stop, start_stop_name, end_stop_name,
-        agency_mid, route_mid
+        agency_mid, route_mid, depart_mid, arrive_mid
     from two_transfer_routes;
 end;
 $$ language plpgsql;
