@@ -97,19 +97,15 @@ test("a route with a missing agency fare has no lines and no total", async (t) =
   assert.strictEqual(route.total_fare, null);
 });
 
-test("each agency line uses the chosen rider category's discount", async (t) => {
-  mockDb(t, [{ agency_id: "ttc", discount_percentage: "20.00" }]);
+test("a discounted rider category adds one discount line under the regular fares", async (t) => {
+  mockDb(t, [{ agency_id: "ttc", discount_percentage: "20.00", category_name: "Senior" }]);
 
-  const [route] = await attachRouteFares([trip("up_express", "ttc")], { categoryId: 2 });
-  const [first, second] = route.fare_breakdown;
+  const [route] = await attachRouteFares([trip("ttc")], { categoryId: 5 });
 
-  assert.deepStrictEqual(
-    { agency_id: first.agency_id, amount: first.amount },
-    { agency_id: "up_express", amount: 9.25 }
-  );
-  assert.deepStrictEqual(
-    { type: second.type, to_agency: second.to_agency, amount: second.amount },
-    { type: "transfer", to_agency: "ttc", amount: 2.64 }
-  );
+  assert.deepStrictEqual(route.fare_breakdown, [
+    { agency_id: "ttc", amount: 3.3, type: "agency" },
+    { type: "discount", kind: "rider_category", category: "Senior", description: "Senior discount", amount: -0.66 },
+  ]);
+  assert.strictEqual(route.total_fare, 2.64);
   assert.strictEqual(sumOfLines(route), route.total_fare);
 });
