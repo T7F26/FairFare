@@ -1,4 +1,3 @@
-
 import './RouteResults.css';
 import formatTravelTime from './formatTravelTime.js';
 
@@ -40,7 +39,7 @@ export default function RouteResults({
                     {route.route_1 || 'Transit Route'}
                   </h3>
                   <div className="route-summary">
-                    <p className="route-time" aria-label="Travel time">
+                    <p className="route-travel-time" aria-label="Travel time">
                       {formatTravelTime(route.travel_time_minutes)}
                     </p>
                     <p className="route-fare" aria-label="Total fare">
