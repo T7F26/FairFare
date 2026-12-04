@@ -1,4 +1,4 @@
-/* Fare Breakdown screen (See Fare per Agency story, task #79) */
+/* Fare Breakdown screen (See Fare per Agency story, task #79; See Transfer Cost story, task #84) */
 .fare-breakdown {
   max-width: 850px;
   margin: 30px auto;
@@ -42,6 +42,10 @@
 .fare-breakdown-table td {
   width: 160px;
   white-space: nowrap;
+}
+
+.fare-breakdown-transfer td {
+  color: #1f5132;
 }
 
 .fare-breakdown-total th,
