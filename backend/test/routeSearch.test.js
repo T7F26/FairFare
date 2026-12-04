@@ -24,7 +24,7 @@ const sampleRoute = {
   agency_1: "ttc", route_1: "1", depart_1: "08:05:00", arrive_1: "08:40:00",
   agency_2: null, route_2: null, depart_2: null, arrive_2: null,
   transfer_stop: null, start_stop_name: "Scarborough Centre Station", end_stop_name: "Union Station",
-  total_fare: null, fare_breakdown:[]
+  total_fare: null, fare_breakdown: []
 };
 
 // Replace the database call and remember what the route sent to it.
@@ -58,7 +58,14 @@ test("returns the routes found for a valid search", async (t) => {
   const response = await request(app).post(SEARCH_URL).send(validSearch);
 
   assert.strictEqual(response.status, 200);
-  assert.deepStrictEqual(response.body.routes, [sampleRoute]);
+  assert.deepStrictEqual(response.body.routes, [
+    {
+      ...sampleRoute,
+      total_fare: null,
+      fare_breakdown: [],
+      travel_time_minutes: 35,
+    },
+  ]);
   assert.strictEqual(calls.length, 2);
   assert.match(calls[0].sql, /find_routes/);
   assert.deepStrictEqual(calls[0].params, [
@@ -209,6 +216,7 @@ test("returns null total_fare when a leg has no fare", async (t) => {
   assert.strictEqual(response.status, 200);
   assert.strictEqual(response.body.routes[0].total_fare, null);
 });
+
 // Rider category discounts (See Total Fare): route rows, fares, and the category's discounts.
 function mockSearchWithDiscounts(t, routeRows, fareRows, discountRows, knownCategory = true) {
   const calls = [];
