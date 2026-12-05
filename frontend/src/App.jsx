@@ -1,4 +1,4 @@
-
+import GuestSavedRoutes from './GuestSavedRoutes.jsx'
 import { useState } from 'react'
 import ImportData from './ImportData.jsx'
 import MainScreen from './MainScreen.jsx'
@@ -55,7 +55,7 @@ function App() {
             Admin
           </button>
         </nav>
-
+        {isGuest && <GuestSavedRoutes />}
         <TripSearch isGuest={isGuest} />
 
         {/* Route Results Screen - Issue #69 */}
