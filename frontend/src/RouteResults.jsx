@@ -35,8 +35,14 @@ export default function RouteResults({
     }else{
       const timeA = getSafeTime(a);
       const timeB = getSafeTime(b);
-      if(timeA===timeB) return 0;
-      return timeA - timeB
+      if(timeA !== timeB){
+        return timeA - timeB;
+      }
+      // Same travel time: the cheaper route comes first (Sort by Shortest Time story, task #104).
+      const fareA = getSafeFare(a);
+      const fareB = getSafeFare(b);
+      if(fareA===fareB) return 0;
+      return fareA - fareB;
     }
   });
   return (
