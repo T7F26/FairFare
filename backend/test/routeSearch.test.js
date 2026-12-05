@@ -294,6 +294,39 @@ test("shows a free fare when the category rides free (Senior on MiWay)", async (
   assert.strictEqual(response.body.routes[0].total_fare, 0);
 });
 
+test("uses Senior for the current guest search without persisting it (#52)", async (t) => {
+  const seniorCategoryId = 5;
+  const calls = mockSearchWithDiscounts(t, [ttcOnlyRoute], [ttcAndMiwayFares[0]], [
+    { agency_id: "ttc", discount_percentage: "31.82", category_name: "Senior" },
+  ]);
+  const connect = t.mock.method(pool, "connect", async () => {
+    assert.fail("Guest searches do not open a separate database client");
+  });
+
+  const seniorSearch = await request(app).post(SEARCH_URL)
+    .send({ ...validSearch, category_id: seniorCategoryId }).expect(200);
+  assert.strictEqual(seniorSearch.body.routes[0].total_fare, 2.25);
+  assert.strictEqual(seniorSearch.headers["set-cookie"], undefined);
+
+  const nextGuestSearch = await request(app).post(SEARCH_URL).send(validSearch).expect(200);
+  assert.strictEqual(nextGuestSearch.body.routes[0].total_fare, 3.3);
+  assert.strictEqual(nextGuestSearch.headers["set-cookie"], undefined);
+
+  const searchQuery = "SELECT * FROM find_routes($1, $2, $3, $4, $5, $6)";
+  const fareQuery = "SELECT fare_id, price, payment_method, agency_id FROM fares WHERE agency_id = ANY($1) ORDER BY fare_id ASC";
+  assert.deepStrictEqual(calls.map(({ sql }) => sql.trim().replace(/\s+/g, " ")), [
+    "SELECT 1 FROM rider_categories WHERE category_id = $1",
+    searchQuery,
+    "SELECT d.agency_id, d.discount_percentage, c.category_name FROM agency_discounts d JOIN rider_categories c ON c.category_id = d.category_id WHERE d.category_id = $1",
+    fareQuery,
+    searchQuery,
+    fareQuery,
+  ]);
+  assert.deepStrictEqual(calls[0].params, [seniorCategoryId]);
+  assert.deepStrictEqual(calls[2].params, [seniorCategoryId]);
+  assert.strictEqual(connect.mock.callCount(), 0);
+});
+
 test("rejects an unknown rider category without running the search", async (t) => {
   const calls = mockSearchWithDiscounts(t, [ttcOnlyRoute], ttcAndMiwayFares, [], false);
 

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
@@ -277,5 +277,71 @@ describe('TripSearch', () => {
       const body = JSON.parse(searchCall[1].body);
       expect(body.category_id).toBe(6);
     });
+  });
+
+  it('uses a guest search in memory and starts clean when Trip Search is reopened', async () => {
+    const defaultMock = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((url, options) => {
+      if (url.includes('/api/search/routes')) {
+        return Promise.resolve(Response.json({
+          routes: [{
+            agency_1: 'ttc', route_1: '1',
+            start_stop_name: 'Union Station', end_stop_name: 'End Point',
+            depart_1: '10:15:00', arrive_1: '10:45:00', total_fare: 2.25,
+          }],
+        }));
+      }
+      return defaultMock(url, options);
+    });
+
+    const unrelatedKey = 'unrelated-setting-issue52';
+    localStorage.setItem(unrelatedKey, 'local');
+    sessionStorage.setItem(unrelatedKey, 'session');
+    const storageWrites = ['setItem', 'removeItem', 'clear'].map(
+      (method) => vi.spyOn(Storage.prototype, method)
+    );
+    const cookieWrite = vi.spyOn(document, 'cookie', 'set');
+
+    try {
+      const user = userEvent.setup();
+      const { unmount } = render(<TripSearch isGuest />);
+      await user.type(screen.getByLabelText('From'), 'Union');
+      await user.click(await screen.findByText('Union Station'));
+      await user.type(screen.getByLabelText('To'), 'End');
+      await user.click(await screen.findByText('End Point'));
+      await user.selectOptions(screen.getByLabelText('Rider category'), screen.getByRole('option', { name: 'Senior' }));
+      fireEvent.change(screen.getByLabelText('Departure Time'), { target: { value: '10:15' } });
+      await user.click(screen.getByRole('button', { name: 'Search', exact: true }));
+
+      expect(await screen.findByRole('heading', { name: 'Available Routes' })).toBeInTheDocument();
+      const searchCalls = () => fetchMock.mock.calls.filter(([url]) => url.includes('/api/search/routes'));
+      expect(searchCalls()).toHaveLength(1);
+      expect(JSON.parse(searchCalls()[0][1].body)).toMatchObject({
+        start_lat: 43.65, start_lon: -79.38, end_lat: 43.7, end_lon: -79.5,
+        category_id: 5, departure_time: '10:15:00',
+      });
+      await user.click(screen.getByRole('button', { name: 'See fare breakdown' }));
+      expect(screen.getByRole('heading', { name: 'Fare breakdown - 1' })).toBeInTheDocument();
+
+      unmount();
+      render(<TripSearch isGuest />);
+      expect(screen.getByLabelText('From')).toHaveValue('');
+      expect(screen.getByLabelText('To')).toHaveValue('');
+      expect(screen.getByRole('option', { name: 'Adult' }).selected).toBe(true);
+      expect(screen.getByLabelText('Departure Time')).toHaveValue('08:00');
+      expect(screen.queryByRole('heading', { name: 'Available Routes' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: /Fare breakdown/ })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Search', exact: true }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Enter a starting point');
+      expect(searchCalls()).toHaveLength(1);
+
+      for (const write of [...storageWrites, cookieWrite]) expect(write).not.toHaveBeenCalled();
+      expect(localStorage.getItem(unrelatedKey)).toBe('local');
+      expect(sessionStorage.getItem(unrelatedKey)).toBe('session');
+    } finally {
+      for (const write of [...storageWrites, cookieWrite]) write.mockRestore();
+      localStorage.removeItem(unrelatedKey);
+      sessionStorage.removeItem(unrelatedKey);
+    }
   });
 });
