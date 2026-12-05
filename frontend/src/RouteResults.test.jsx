@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import '@testing-library/jest-dom'
 import RouteResults from './RouteResults.jsx';
 import { calculateTripTravelTimeMinutes } from '../../backend/src/routeFare.js';
+import { fireEvent } from '@testing-library/react';
 
 // Unit tests for See Total Fare, See Travel Time, See Agencies Used, and Two-Transfer Middle Ride.
 
@@ -291,5 +293,45 @@ describe('RouteResults two-transfer middle ride (#448)', () => {
     expect(screen.queryByText('Middle route:')).toBeNull();
     expect(screen.queryByText('Middle departure:')).toBeNull();
     expect(screen.queryByText('Middle arrival:')).toBeNull();
+  });
+});
+describe('RouteResults sorting', () => {
+  const makeRoute = (id, fare, time) => route({
+    id,
+    route_1: id,
+    total_fare: fare,
+    travel_time_minutes: time,
+  });
+  it('defaults to sorting by lowest fare when results open', () => {
+    render(
+      <RouteResults 
+      routes = {[ makeRoute('Expensive', 6.40, 20), makeRoute('Cheap', 3.30, 45), makeRoute('Middle', 4.00, 30),]}
+      />
+    );
+    const cards = screen.getAllByRole('article');
+    expect(cards[0]).toHaveTextContent('Cheap');
+    expect(cards[1]).toHaveTextContent('Middle');
+    expect(cards[2]).toHaveTextContent('Expensive');
+  });
+  it('sorts by lowest fare and uses time as a tie-breaker', () =>{
+    render(
+      <RouteResults routes={[makeRoute('SlowTie',3.30, 50),makeRoute('FastTie', 3.30, 40), makeRoute('Expensive', 6.40, 20),]}/>
+    );
+    const cards = screen.getAllByRole('article');
+    expect(cards[0]).toHaveTextContent('FastTie');
+    expect(cards[1]).toHaveTextContent('SlowTie');
+    expect(cards[2]).toHaveTextContent('Expensive');
+  });
+  it('sorts by shortest time when the dropdown is changed', () =>{
+    render(
+      <RouteResults 
+      routes = {[makeRoute('Cheap', 3.30, 45), makeRoute('Fast', 6.40, 20), makeRoute('Middle', 4.00, 30),]}
+      />
+    );
+    fireEvent.change(screen.getByLabelText(/Sort by/i), {target:{value: 'shortest-time'}});
+    const cards = screen.getAllByRole('article');
+    expect(cards[0]).toHaveTextContent('Fast');
+    expect(cards[1]).toHaveTextContent('Middle');
+    expect(cards[2]).toHaveTextContent('Cheap');
   });
 });

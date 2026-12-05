@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import './RouteResults.css';
 import formatTravelTime from './formatTravelTime.js';
 import getRouteAgencies from './routeAgencies.js';
@@ -16,6 +17,28 @@ export default function RouteResults({
   onSelectRoute,
   onShowFareBreakdown,
 }) {
+    const[sortBy, setSortBy] = useState('lowest-fare');
+    const getSafeFare = (r) => r.total_fare ?? Infinity;
+    const getSafeTime = (r) => r.travel_time_minutes ?? Infinity;
+  const sortedRoutes = [...routes].sort((a,b)=>{
+    if(sortBy === 'lowest-fare'){
+      const fareA = getSafeFare(a);
+      const fareB = getSafeFare(b);
+      if(fareA !== fareB){
+        return fareA - fareB;
+      }
+      const timeA = getSafeTime(a);
+      const timeB = getSafeTime(b);
+      if(timeA===timeB) return 0;
+      return timeA - timeB;
+
+    }else{
+      const timeA = getSafeTime(a);
+      const timeB = getSafeTime(b);
+      if(timeA===timeB) return 0;
+      return timeA - timeB
+    }
+  });
   return (
     <section className="route-results">
       <h2>Available Routes</h2>
@@ -24,8 +47,16 @@ export default function RouteResults({
       {routes.length === 0 ? (
         <p>No routes found for this time.</p>
       ) : (
+        <>
+        <div className="sort-controls">
+          <label htmlFor="sort-routes">Sort by:</label>
+          <select id="sort-routes" value={sortBy} onChange={(e)=>setSortBy(e.target.value)}>
+            <option value="lowest-fare">Lowest fare</option>
+            <option value="shortest-time">Shortest time</option>
+          </select>
+        </div>
         <div className="route-list">
-          {routes.map((route, index) => {
+          {sortedRoutes.map((route, index) => {
             const hasTransfer = Boolean(
               route.route_2 || route.agency_2
             );
@@ -167,6 +198,7 @@ export default function RouteResults({
             );
           })}
         </div>
+        </>
       )}
     </section>
   );
