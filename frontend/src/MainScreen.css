@@ -1,0 +1,44 @@
+/* Main Screen (Continue as Guest story, task #50) */
+.main-screen {
+  max-width: 700px;
+  margin: 60px auto;
+  padding: 24px;
+  text-align: center;
+  font-family: Arial, sans-serif;
+}
+
+.main-screen h1 {
+  color: #17365d;
+  margin: 0 0 12px;
+}
+
+.main-screen-intro {
+  color: #444;
+  margin: 0 0 28px;
+}
+
+.continue-as-guest {
+  padding: 10px 22px;
+  font-size: 1rem;
+  font-weight: bold;
+  color: #17365d;
+  background: white;
+  border: 2px solid #17365d;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.continue-as-guest:hover {
+  background: #eef3f9;
+}
+
+.continue-as-guest:focus-visible {
+  outline: 3px solid #ffbf47;
+  outline-offset: 3px;
+}
+
+.main-screen-note {
+  margin: 10px 0 0;
+  font-size: 0.9rem;
+  color: #666;
+}
