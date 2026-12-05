@@ -433,3 +433,99 @@ describe('Sort by Lowest Fare - Issue #102 additional tests', () => {
   });
 });
 
+
+describe('Sort by Shortest Time - Issue #105', () => {
+  const makeRoute = (id, fare, time) => ({
+    id,
+    agency_1: 'ttc',
+    route_1: id,
+    start_stop_name: 'Finch Station',
+    end_stop_name: 'Union Station',
+    total_fare: fare,
+    travel_time_minutes: time,
+  });
+
+  const displayedOrder = () =>
+    screen.getAllByRole('article').map((card) =>
+      within(card).getByRole('heading', { level: 3 }).textContent
+    );
+
+  const chooseShortestTime = () => {
+    fireEvent.change(screen.getByLabelText(/Sort by/i), {
+      target: { value: 'shortest-time' },
+    });
+  };
+
+  it('puts the fastest route first', () => {
+    render(
+      <RouteResults
+        routes={[
+          makeRoute('Slow', 2, 60),
+          makeRoute('Fast', 6, 15),
+          makeRoute('Middle', 4, 35),
+        ]}
+      />
+    );
+    chooseShortestTime();
+
+    expect(displayedOrder()).toEqual(['Fast', 'Middle', 'Slow']);
+  });
+
+  it('puts the cheaper route first when two routes take the same time', () => {
+    render(
+      <RouteResults
+        routes={[
+          makeRoute('PriceyTie', 6.4, 30),
+          makeRoute('CheapTie', 3.3, 30),
+          makeRoute('Slow', 2, 50),
+        ]}
+      />
+    );
+    chooseShortestTime();
+
+    expect(displayedOrder()).toEqual(['CheapTie', 'PriceyTie', 'Slow']);
+  });
+
+  it('puts a route without a fare after a priced route with the same time', () => {
+    render(
+      <RouteResults
+        routes={[
+          makeRoute('NoFare', null, 25),
+          makeRoute('Priced', 3.3, 25),
+        ]}
+      />
+    );
+    chooseShortestTime();
+
+    expect(displayedOrder()).toEqual(['Priced', 'NoFare']);
+  });
+
+  it('puts routes with missing travel time last', () => {
+    render(
+      <RouteResults
+        routes={[
+          makeRoute('UnknownTime', 1, null),
+          makeRoute('Slow', 5, 45),
+          makeRoute('Fast', 5, 20),
+        ]}
+      />
+    );
+    chooseShortestTime();
+
+    expect(displayedOrder()).toEqual(['Fast', 'Slow', 'UnknownTime']);
+  });
+
+  it('keeps the original order when time and fare are both equal', () => {
+    render(
+      <RouteResults
+        routes={[
+          makeRoute('First', 3.3, 30),
+          makeRoute('Second', 3.3, 30),
+        ]}
+      />
+    );
+    chooseShortestTime();
+
+    expect(displayedOrder()).toEqual(['First', 'Second']);
+  });
+});
