@@ -147,6 +147,33 @@ function priceRoute(route, prices, options) {
   return { breakdown, total: toCents(Math.max(0, total)) };
 }
 
+function compareRoutesByLowestFare(a, b) {
+  const fareA = typeof a?.total_fare === "number" && Number.isFinite(a.total_fare) ? a.total_fare : null;
+  const fareB = typeof b?.total_fare === "number" && Number.isFinite(b.total_fare) ? b.total_fare : null;
+
+  if (fareA !== null && fareB !== null) {
+    if (fareA !== fareB) return fareA - fareB;
+  } else if (fareA !== null) {
+    return -1;
+  } else if (fareB !== null) {
+    return 1;
+  }
+
+  const timeA = typeof a?.travel_time_minutes === "number" && Number.isFinite(a.travel_time_minutes)
+    ? a.travel_time_minutes
+    : null;
+  const timeB = typeof b?.travel_time_minutes === "number" && Number.isFinite(b.travel_time_minutes)
+    ? b.travel_time_minutes
+    : null;
+
+  if (timeA !== null && timeB !== null) {
+    return timeA - timeB;
+  }
+  if (timeA !== null) return -1;
+  if (timeB !== null) return 1;
+  return 0;
+}
+
 // Adds fare_breakdown, total_fare, and travel_time_minutes to each route.
 // The agency lines show the regular (adult) fares. For a discounted rider category,
 // one more line shows the category discount, so the lines always add up to the total.
@@ -214,4 +241,9 @@ async function attachRouteFares(routes, options = {}) {
   });
 }
 
-module.exports = { attachRouteFares, applyDiscount, calculateTripTravelTimeMinutes };
+module.exports = {
+  attachRouteFares,
+  applyDiscount,
+  calculateTripTravelTimeMinutes,
+  compareRoutesByLowestFare,
+};

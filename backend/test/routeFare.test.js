@@ -4,7 +4,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const pool = require("../src/db");
-const { attachRouteFares } = require("../src/routeFare");
+const { attachRouteFares, compareRoutesByLowestFare } = require("../src/routeFare");
 
 const fares = [
   { fare_id: "ttc_youth_presto", agency_id: "ttc", price: "2.35", payment_method: 0 },
@@ -113,4 +113,47 @@ test("handles trips crossing midnight", async (t) => {
   ]);
 
   assert.strictEqual(route.travel_time_minutes, 30);
+});
+
+test("sorts routes by lowest total_fare ascending", () => {
+  const sorted = [
+    { route_1: "expensive", total_fare: 12.55, travel_time_minutes: 40 },
+    { route_1: "mid", total_fare: 6.4, travel_time_minutes: 30 },
+    { route_1: "cheapest", total_fare: 3.3, travel_time_minutes: 25 },
+  ].sort(compareRoutesByLowestFare);
+
+  assert.deepStrictEqual(
+    sorted.map((r) => r.total_fare),
+    [3.3, 6.4, 12.55]
+  );
+});
+
+test("breaks ties on total_fare using faster travel_time_minutes first", () => {
+  const sorted = [
+    { route_1: "slow", total_fare: 3.3, travel_time_minutes: 50 },
+    { route_1: "fast", total_fare: 3.3, travel_time_minutes: 20 },
+    { route_1: "mid", total_fare: 3.3, travel_time_minutes: 35 },
+  ].sort(compareRoutesByLowestFare);
+
+  assert.deepStrictEqual(
+    sorted.map((r) => r.route_1),
+    ["fast", "mid", "slow"]
+  );
+});
+
+test("places routes with null total_fare after priced routes", () => {
+  const sorted = [
+    { route_1: "unpriced", total_fare: null, travel_time_minutes: 15 },
+    { route_1: "miway", total_fare: 3.5, travel_time_minutes: 30 },
+    { route_1: "ttc", total_fare: 3.3, travel_time_minutes: 30 },
+  ].sort(compareRoutesByLowestFare);
+
+  assert.deepStrictEqual(
+    sorted.map((r) => r.route_1),
+    ["ttc", "miway", "unpriced"]
+  );
+  assert.deepStrictEqual(
+    sorted.map((r) => r.total_fare),
+    [3.3, 3.5, null]
+  );
 });

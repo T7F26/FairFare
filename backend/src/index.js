@@ -13,7 +13,7 @@ const gtfs = require("./validation/gtfs");
 const gtfsImport = require("./gtfsImport");
 const fareChanges = require("./fareChanges");
 const riderCategories = require("./riderCategories");
-const { attachRouteFares } = require("./routeFare");
+const { attachRouteFares, compareRoutesByLowestFare } = require("./routeFare");
 
 const app = express();
 
@@ -369,6 +369,7 @@ app.post("/api/search/routes", async (req, res) => {
     }
 
     const routesWithFares = await attachRouteFares(result.rows, { categoryId, paymentMethod: payment_method });
+    routesWithFares.sort(compareRoutesByLowestFare);
     return res.status(200).json({ routes: routesWithFares });
   } catch (error) {
     console.error("Route search failed: ", error);
