@@ -335,3 +335,101 @@ describe('RouteResults sorting', () => {
     expect(cards[2]).toHaveTextContent('Cheap');
   });
 });
+
+describe('Sort by Lowest Fare - Issue #102 additional tests', () => {
+  const makeRoute = (id, fare, time) => ({
+    id,
+    agency_1: 'ttc',
+    route_1: id,
+    start_stop_name: 'Finch Station',
+    end_stop_name: 'Union Station',
+    total_fare: fare,
+    travel_time_minutes: time,
+  });
+
+  const displayedOrder = () =>
+    screen.getAllByRole('article').map((card) =>
+      within(card).getByRole('heading', { level: 3 }).textContent
+    );
+
+  it('puts routes without a fare after routes with a fare', () => {
+    render(
+      <RouteResults
+        routes={[
+          makeRoute('Unknown', null, 10),
+          makeRoute('Expensive', 6, 30),
+          makeRoute('Cheap', 2, 40),
+        ]}
+      />
+    );
+
+    expect(displayedOrder()).toEqual([
+      'Cheap',
+      'Expensive',
+      'Unknown',
+    ]);
+  });
+
+  it('puts routes with missing travel time last when fares are equal', () => {
+    render(
+      <RouteResults
+        routes={[
+          makeRoute('UnknownTime', 3.30, null),
+          makeRoute('Slow', 3.30, 45),
+          makeRoute('Fast', 3.30, 20),
+        ]}
+      />
+    );
+
+    expect(displayedOrder()).toEqual([
+      'Fast',
+      'Slow',
+      'UnknownTime',
+    ]);
+  });
+
+  it('restores lowest-fare order after switching sorting options', () => {
+    render(
+      <RouteResults
+        routes={[
+          makeRoute('Cheap', 2, 50),
+          makeRoute('Fast', 6, 10),
+          makeRoute('Middle', 4, 30),
+        ]}
+      />
+    );
+
+    const dropdown = screen.getByLabelText(/Sort by/i);
+
+    expect(dropdown).toHaveValue('lowest-fare');
+    expect(displayedOrder()).toEqual(['Cheap', 'Middle', 'Fast']);
+
+    fireEvent.change(dropdown, {
+      target: { value: 'shortest-time' },
+    });
+
+    expect(displayedOrder()).toEqual(['Fast', 'Middle', 'Cheap']);
+
+    fireEvent.change(dropdown, {
+      target: { value: 'lowest-fare' },
+    });
+
+    expect(displayedOrder()).toEqual(['Cheap', 'Middle', 'Fast']);
+  });
+
+  it('does not modify the original routes array when sorting', () => {
+    const routes = [
+      makeRoute('Expensive', 6, 20),
+      makeRoute('Cheap', 2, 50),
+      makeRoute('Middle', 4, 30),
+    ];
+
+    const originalOrder = routes.map((item) => item.id);
+
+    render(<RouteResults routes={routes} />);
+
+    expect(displayedOrder()).toEqual(['Cheap', 'Middle', 'Expensive']);
+    expect(routes.map((item) => item.id)).toEqual(originalOrder);
+  });
+});
+
