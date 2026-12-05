@@ -17,20 +17,25 @@ export default function RouteResults({
   onSelectRoute,
   onShowFareBreakdown,
 }) {
-  const[sortBy, setSortBy] = useState('lowest-fare');
+    const[sortBy, setSortBy] = useState('lowest-fare');
+    const getSafeFare = (r) => r.total_fare ?? Infinity;
+    const getSafeTime = (r) => r.travel_time_minutes ?? Infinity;
   const sortedRoutes = [...routes].sort((a,b)=>{
     if(sortBy === 'lowest-fare'){
-      const fareA = a.total_fare ?? Infinity;
-      const fareB = b.total_fare ?? Infinity;
+      const fareA = getSafeFare(a);
+      const fareB = getSafeFare(b);
       if(fareA !== fareB){
         return fareA - fareB;
       }
-      const timeA = a.travel_time_minutes ?? Infinity;
-      const timeB = b.travel_time_minutes ?? Infinity;
+      const timeA = getSafeTime(a);
+      const timeB = getSafeTime(b);
+      if(timeA===timeB) return 0;
       return timeA - timeB;
+
     }else{
-      const timeA = a.travel_time_minutes ?? Infinity;
-      const timeB = b.travel_time_minutes ?? Infinity;
+      const timeA = getSafeTime(a);
+      const timeB = getSafeTime(b);
+      if(timeA===timeB) return 0;
       return timeA - timeB
     }
   });
@@ -54,6 +59,12 @@ export default function RouteResults({
           {sortedRoutes.map((route, index) => {
             const hasTransfer = Boolean(
               route.route_2 || route.agency_2
+            );
+            const hasMiddleRide = Boolean(
+              route.route_mid ||
+                route.agency_mid ||
+                route.depart_mid ||
+                route.arrive_mid
             );
             const agencies = getRouteAgencies(route);
 
@@ -113,6 +124,30 @@ export default function RouteResults({
                   {route.arrive_1 || 'N/A'}
                 </p>
 
+                {hasMiddleRide && (
+                  <div className="middle-ride-details">
+                    <p>
+                      <strong>Middle agency:</strong>{' '}
+                      {route.agency_mid || 'Unknown'}
+                    </p>
+
+                    <p>
+                      <strong>Middle route:</strong>{' '}
+                      {route.route_mid || 'N/A'}
+                    </p>
+
+                    <p>
+                      <strong>Middle departure:</strong>{' '}
+                      {route.depart_mid || 'N/A'}
+                    </p>
+
+                    <p>
+                      <strong>Middle arrival:</strong>{' '}
+                      {route.arrive_mid || 'N/A'}
+                    </p>
+                  </div>
+                )}
+
                 {hasTransfer && (
                   <div className="transfer-details">
                     <p>
@@ -163,7 +198,7 @@ export default function RouteResults({
             );
           })}
         </div>
-      </>
+        </>
       )}
     </section>
   );

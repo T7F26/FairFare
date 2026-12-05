@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom'
 import RouteResults from './RouteResults.jsx';
 import { calculateTripTravelTimeMinutes } from '../../backend/src/routeFare.js';
 import { fireEvent } from '@testing-library/react';
 
-// Unit tests for See Total Fare, See Travel Time, and See Agencies Used.
+// Unit tests for See Total Fare, See Travel Time, See Agencies Used, and Two-Transfer Middle Ride.
 
 const route = (overrides) => ({
   agency_1: 'ttc', route_1: '1', depart_1: '08:05:00', arrive_1: '08:40:00',
@@ -253,6 +253,46 @@ describe('RouteResults agencies used (#97)', () => {
     render(<RouteResults routes={[route({ agency_1: 'TtC', agency_2: 'GoTrAnSiT', route_2: 'LW' })]} />);
 
     expect(agencyLabels(screen.getByRole('article'))).toEqual(['TTC', 'GO Transit']);
+  });
+});
+
+describe('RouteResults two-transfer middle ride (#448)', () => {
+  it('shows middle ride agency, route, departure, and arrival on a two-transfer route', () => {
+    render(
+      <RouteResults
+        routes={[
+          route({
+            route_1: '3',
+            agency_1: 'miway',
+            depart_1: '08:07:00',
+            arrive_1: '08:30:00',
+            agency_mid: 'gotransit',
+            route_mid: 'LW',
+            depart_mid: '08:40:00',
+            arrive_mid: '09:15:00',
+            transfer_stop: 'Port Credit GO -> Union Station',
+            agency_2: 'ttc',
+            route_2: '1',
+            depart_2: '09:36:24',
+            arrive_2: '10:00:56',
+          }),
+        ]}
+      />
+    );
+
+    const card = screen.getByRole('article');
+    expect(within(card).getByText('Middle agency:').parentElement.textContent).toContain('gotransit');
+    expect(within(card).getByText('Middle route:').parentElement.textContent).toContain('LW');
+    expect(within(card).getByText('Middle departure:').parentElement.textContent).toContain('08:40:00');
+    expect(within(card).getByText('Middle arrival:').parentElement.textContent).toContain('09:15:00');
+  });
+
+  it('does not render middle ride details when middle ride fields are absent', () => {
+    render(<RouteResults routes={[route({ route_2: '97', agency_2: 'ttc' })]} />);
+
+    expect(screen.queryByText('Middle route:')).toBeNull();
+    expect(screen.queryByText('Middle departure:')).toBeNull();
+    expect(screen.queryByText('Middle arrival:')).toBeNull();
   });
 });
 describe('RouteResults sorting', () => {
