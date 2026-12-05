@@ -335,4 +335,3 @@ describe('RouteResults sorting', () => {
     expect(cards[2]).toHaveTextContent('Cheap');
   });
 });
-});
