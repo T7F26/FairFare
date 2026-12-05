@@ -8,12 +8,12 @@
 }
 
 .main-screen h1 {
-  color: #17365d;
+ color: inherit;
   margin: 0 0 12px;
 }
 
 .main-screen-intro {
-  color: #444;
+  color: #ccc;
   margin: 0 0 28px;
 }
 
@@ -40,5 +40,5 @@
 .main-screen-note {
   margin: 10px 0 0;
   font-size: 0.9rem;
-  color: #666;
+  color: #aaa;
 }
