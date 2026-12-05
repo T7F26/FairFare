@@ -148,7 +148,7 @@ describe('Review Updates before approval', () => {
 
   it('returns to Import Data from the Review Updates screen', async () => {
     const user = userEvent.setup()
-    fetchMock.mockResolvedValueOnce(Response.json([]))
+    // The app opens on the Main Screen (#50), which loads nothing, so only Review Updates' load is mocked.
     fetchMock.mockResolvedValueOnce(noPendingImportResponse())
     render(<App />)
 

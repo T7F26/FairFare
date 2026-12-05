@@ -1,16 +1,20 @@
 
 import { useState } from 'react'
 import ImportData from './ImportData.jsx'
+import MainScreen from './MainScreen.jsx'
 import ReviewUpdates from './ReviewUpdates.jsx'
 import RiderCategories from './RiderCategories.jsx'
 import TripSearch from './TripSearch.jsx'
 
 function App() {
-  const [view, setView] = useState('rider')
+  // The app opens on the Main Screen (#50). "Continue as guest" opens Find your trip.
+  const [view, setView] = useState('main')
   const [screen, setScreen] = useState('import')
+  // True once the rider chose "Continue as guest", for the other guest tasks to use.
+  const [isGuest, setIsGuest] = useState(false)
 
-  // Rider screen
-  if (view === 'rider') {
+  // Main Screen
+  if (view === 'main') {
     return (
       <>
         <nav className="admin-nav">
@@ -22,7 +26,37 @@ function App() {
           </button>
         </nav>
 
-        <TripSearch />
+        <MainScreen
+          onContinueAsGuest={() => {
+            setIsGuest(true)
+            setView('rider')
+          }}
+        />
+      </>
+    )
+  }
+
+  // Rider screen
+  if (view === 'rider') {
+    return (
+      <>
+        <nav className="admin-nav">
+          <button
+            type="button"
+            onClick={() => setView('main')}
+          >
+            Main Screen
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setView('admin')}
+          >
+            Admin
+          </button>
+        </nav>
+
+        <TripSearch isGuest={isGuest} />
 
         {/* Route Results Screen - Issue #69 */}
         
