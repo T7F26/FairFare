@@ -2,7 +2,7 @@
 // The first screen a rider sees. "Continue as guest" opens Find your trip without an account.
 import './MainScreen.css'
 
-export default function MainScreen({ onContinueAsGuest }) {
+export default function MainScreen({ onContinueAsGuest, onOpenProfile }) {
   return (
     <section className="main-screen">
       <h1>Welcome to FairFare</h1>
@@ -19,6 +19,12 @@ export default function MainScreen({ onContinueAsGuest }) {
         Continue as guest
       </button>
       <p className="main-screen-note">No account needed. Search trips right away.</p>
+
+      {onOpenProfile && (
+        <button type="button" className="continue-as-guest main-screen-profile" onClick={onOpenProfile}>
+          Rider Profile
+        </button>
+      )}
     </section>
   )
 }

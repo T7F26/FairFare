@@ -1,0 +1,103 @@
+import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import '@testing-library/jest-dom/vitest';
+import App from './App';
+import RiderProfile from './RiderProfile';
+import TripSearch from './TripSearch';
+
+// Unit tests for Select Rider Category: choosing and saving a category on the Rider Profile screen.
+
+const CATEGORIES = [
+  { category_id: 1, category_name: 'Adult' },
+  { category_id: 2, category_name: 'Youth' },
+  { category_id: 3, category_name: 'Student' },
+  { category_id: 4, category_name: 'Post-Secondary Student' },
+  { category_id: 5, category_name: 'Senior' },
+  { category_id: 6, category_name: 'Low-Income' },
+];
+
+const fetchMock = vi.fn();
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(async (url) => {
+    if (url.includes('/api/rider-categories')) return Response.json(CATEGORIES);
+    if (url.includes('geocoding') || url.includes('searchbox')) return Response.json({ features: [] });
+    return Response.json([]);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  localStorage.clear();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  cleanup();
+});
+
+describe('Rider Profile', () => {
+  it('lists all six rider categories', async () => {
+    render(<RiderProfile />);
+
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Low-Income' })).toBeInTheDocument());
+    const names = screen.getAllByRole('option').map((option) => option.textContent);
+    expect(names).toEqual([
+      'Choose a category', 'Adult', 'Youth', 'Student', 'Post-Secondary Student', 'Senior', 'Low-Income',
+    ]);
+  });
+
+  it('shows "Choose a rider category" when saving without a category', async () => {
+    const user = userEvent.setup();
+    render(<RiderProfile />);
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose a rider category');
+    expect(localStorage.getItem('fairfare.riderCategoryId')).toBeNull();
+  });
+
+  it('saves Senior and shows it as the rider category in the profile', async () => {
+    const user = userEvent.setup();
+    render(<RiderProfile />);
+
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Senior' })).toBeInTheDocument());
+    await user.selectOptions(screen.getByLabelText('Rider category'), 'Senior');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByRole('status')).toHaveTextContent('Rider category saved');
+    expect(screen.getByText('Senior', { selector: 'strong' })).toBeInTheDocument();
+    expect(localStorage.getItem('fairfare.riderCategoryId')).toBe('5');
+  });
+
+  it('keeps the saved category after the profile is opened again', async () => {
+    localStorage.setItem('fairfare.riderCategoryId', '5');
+    render(<RiderProfile />);
+
+    await waitFor(() => expect(screen.getByText('Senior', { selector: 'strong' })).toBeInTheDocument());
+    expect(screen.getByLabelText('Rider category')).toHaveDisplayValue('Senior');
+  });
+
+  it('starts Find your trip with the saved category for a rider who is not a guest', async () => {
+    localStorage.setItem('fairfare.riderCategoryId', '5');
+    render(<TripSearch />);
+
+    await waitFor(() => expect(screen.getByLabelText(/Rider category/i)).toHaveDisplayValue('Senior'));
+  });
+
+  it('ignores the saved category for a guest', async () => {
+    localStorage.setItem('fairfare.riderCategoryId', '5');
+    render(<TripSearch isGuest />);
+
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Senior' })).toBeInTheDocument());
+    expect(screen.getByLabelText(/Rider category/i)).toHaveDisplayValue('Adult');
+  });
+
+  it('opens the Rider Profile from the Main Screen', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: 'Rider Profile' }));
+
+    expect(screen.getByRole('heading', { name: 'Rider Profile' })).toBeInTheDocument();
+  });
+});
