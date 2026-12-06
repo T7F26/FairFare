@@ -4,6 +4,7 @@ import ImportData from './ImportData.jsx'
 import MainScreen from './MainScreen.jsx'
 import ReviewUpdates from './ReviewUpdates.jsx'
 import RiderCategories from './RiderCategories.jsx'
+import RiderProfile from './RiderProfile.jsx'
 import TripSearch from './TripSearch.jsx'
 
 function App() {
@@ -29,6 +30,32 @@ function App() {
         <MainScreen
           onContinueAsGuest={() => {
             setIsGuest(true)
+            setView('rider')
+          }}
+          onOpenProfile={() => {
+            setIsGuest(false)
+            setView('profile')
+          }}
+        />
+      </>
+    )
+  }
+
+  // Rider Profile screen (Select Rider Category story)
+  if (view === 'profile') {
+    return (
+      <>
+        <nav className="admin-nav">
+          <button type="button" onClick={() => setView('main')}>
+            Main Screen
+          </button>
+          <button type="button" onClick={() => setView('admin')}>
+            Admin
+          </button>
+        </nav>
+        <RiderProfile
+          onFindTrip={() => {
+            setIsGuest(false)
             setView('rider')
           }}
         />
