@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import StartingPointInput from './StartingPointInput.jsx'
 import { getSavedCategoryId } from './riderProfile.js'
 import RouteResults from './RouteResults.jsx'
+import RouteDetails from './RouteDetails.jsx'
 import FareBreakdown from './FareBreakdown.jsx'
 import './TripSearch.css'
 
@@ -30,6 +31,10 @@ export default function TripSearch({ isGuest = false }) {
   const [invalidField, setInvalidField] = useState('')
   const [isSearching, setIsSearching] = useState(false)
   const [results, setResults] = useState([])
+  // Keep sort order across selecting a route and returning via Back (#107).
+  const [sortBy, setSortBy] = useState('lowest-fare')
+  // The route whose details screen is open (#107), or null to show route results.
+  const [selectedRoute, setSelectedRoute] = useState(null)
   // The route whose fare breakdown is open (#79), or null to show the route list.
   const [fareBreakdownRoute, setFareBreakdownRoute] = useState(null)
 
@@ -66,6 +71,7 @@ export default function TripSearch({ isGuest = false }) {
     setInvalidField('')
     // Clear routes from an earlier search so they don't stay on screen if this one fails.
     setResults([])
+    setSelectedRoute(null)
     setFareBreakdownRoute(null)
     if (!startingPoint) {
       setError('Enter a starting point')
@@ -172,10 +178,18 @@ export default function TripSearch({ isGuest = false }) {
           route={fareBreakdownRoute}
           onBack={() => setFareBreakdownRoute(null)}
         />
+      ) : selectedRoute ? (
+        <RouteDetails
+          route={selectedRoute}
+          onBack={() => setSelectedRoute(null)}
+        />
       ) : (
         results.length > 0 && (
           <RouteResults
             routes={results}
+            sortBy={sortBy}
+            onSortChange={setSortBy}
+            onSelectRoute={setSelectedRoute}
             onShowFareBreakdown={setFareBreakdownRoute}
           />
         )
