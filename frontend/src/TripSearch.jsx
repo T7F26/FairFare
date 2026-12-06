@@ -12,14 +12,8 @@ import './TripSearch.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
-const DEFAULT_RIDER_CATEGORIES = [
-  { category_id: 1, category_name: 'Adult' },
-  { category_id: 2, category_name: 'Youth' },
-  { category_id: 3, category_name: 'Student' },
-  { category_id: 4, category_name: 'Post-Secondary Student' },
-  { category_id: 5, category_name: 'Senior' },
-  { category_id: 6, category_name: 'Low-Income' },
-]
+// An empty ID uses the backend's Adult fare when categories are unavailable.
+const ADULT_WITHOUT_CATEGORY_ID = { category_id: '', category_name: 'Adult' }
 
 export default function TripSearch() {
   // The chosen starting point is kept here so the Search button (R15) can use it.
@@ -27,8 +21,8 @@ export default function TripSearch() {
   // The chosen destination is kept here for the "To" field (#63).
   const [destinationPoint, setDestinationPoint] = useState(null)
   const [departureTime, setDepartureTime] = useState('08:00')
-  const [riderCategories, setRiderCategories] = useState(DEFAULT_RIDER_CATEGORIES)
-  const [selectedCategoryId, setSelectedCategoryId] = useState('1')
+  const [riderCategories, setRiderCategories] = useState([ADULT_WITHOUT_CATEGORY_ID])
+  const [selectedCategoryId, setSelectedCategoryId] = useState('')
   const [error, setError] = useState('')
   // Which field is empty after Search is clicked ('from' or 'to'), so it can be highlighted.
   const [invalidField, setInvalidField] = useState('')
@@ -46,15 +40,15 @@ export default function TripSearch() {
         if (!isCurrent || !data) return
         const rows = Array.isArray(data) ? data : data.categories
         if (Array.isArray(rows) && rows.length > 0) {
-          setRiderCategories(rows)
           const adult = rows.find(
             (cat) => String(cat.category_name || '').toLowerCase() === 'adult'
           )
-          setSelectedCategoryId(String(adult ? adult.category_id : rows[0].category_id))
+          setRiderCategories(adult ? rows : [ADULT_WITHOUT_CATEGORY_ID, ...rows])
+          setSelectedCategoryId(String(adult?.category_id ?? ''))
         }
       })
       .catch(() => {
-        // Keep default rider categories if the endpoint is unavailable.
+        // Keep the Adult fare available if the endpoint is unavailable.
       })
 
     return () => {

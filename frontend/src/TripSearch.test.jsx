@@ -213,17 +213,17 @@ describe('TripSearch', () => {
     expect(screen.queryByText('Available Routes')).not.toBeInTheDocument();
   });
 
-  it('defaults to Adult and sends the selected rider category_id with the search', async () => {
+  it('uses the API category IDs and displays updated fares when searching with a different category', async () => {
     const defaultMock = fetchMock.getMockImplementation();
     fetchMock.mockImplementation(async (url, options) => {
       if (url.includes('/api/rider-categories')) {
         return Response.json([
-          { category_id: 1, category_name: 'Adult' },
-          { category_id: 2, category_name: 'Youth' },
-          { category_id: 3, category_name: 'Student' },
-          { category_id: 4, category_name: 'Post-Secondary Student' },
-          { category_id: 5, category_name: 'Senior' },
-          { category_id: 6, category_name: 'Low-Income' },
+          { category_id: 101, category_name: 'Adult' },
+          { category_id: 102, category_name: 'Youth' },
+          { category_id: 103, category_name: 'Student' },
+          { category_id: 104, category_name: 'Post-Secondary Student' },
+          { category_id: 115, category_name: 'Senior' },
+          { category_id: 106, category_name: 'Low-Income' },
         ]);
       }
       if (url.includes('/api/search/routes')) {
@@ -235,7 +235,7 @@ describe('TripSearch', () => {
               end_stop_name: 'End Point',
               depart_1: '08:05:00',
               arrive_1: '08:30:00',
-              total_fare: 2.1,
+              total_fare: JSON.parse(options.body).category_id === 115 ? 2.25 : 3.3,
             },
           ],
         });
@@ -246,8 +246,9 @@ describe('TripSearch', () => {
     const user = userEvent.setup();
     render(<TripSearch />);
 
-    const categorySelect = await screen.findByLabelText(/Rider category/i);
-    expect(categorySelect).toHaveValue('1');
+    await screen.findByRole('option', { name: 'Senior' });
+    const categorySelect = screen.getByLabelText(/Rider category/i);
+    expect(categorySelect).toHaveValue('101');
     expect(
       Array.from(categorySelect.options).map((opt) => opt.text)
     ).toEqual([
@@ -259,24 +260,41 @@ describe('TripSearch', () => {
       'Low-Income',
     ]);
 
-    await user.selectOptions(categorySelect, '6');
-    expect(categorySelect).toHaveValue('6');
-
     await user.type(screen.getByLabelText('From'), 'Union');
     await user.click(await screen.findByText(/Union Station/i));
     await user.type(screen.getByLabelText('To'), 'End');
     await user.click(await screen.findByText(/End Point/i));
 
-    await user.click(screen.getByRole('button', { name: /Search/i }));
+    const searchButton = screen.getByRole('button', { name: 'Search', exact: true });
+    await user.click(searchButton);
+    expect(await screen.findByLabelText('Total fare')).toHaveTextContent('$3.30');
 
-    await waitFor(() => {
-      const searchCall = fetchMock.mock.calls.find(([url]) =>
-        url.includes('/api/search/routes')
-      );
-      expect(searchCall).toBeDefined();
-      const body = JSON.parse(searchCall[1].body);
-      expect(body.category_id).toBe(6);
-    });
+    await user.selectOptions(categorySelect, '115');
+    await user.click(searchButton);
+    expect(await screen.findByLabelText('Total fare')).toHaveTextContent('$2.25');
+    expect(fetchMock.mock.calls
+      .filter(([url]) => url.includes('/api/search/routes'))
+      .map(([, options]) => JSON.parse(options.body).category_id)).toEqual([101, 115]);
+  });
+
+  it('omits category_id when categories cannot be loaded and lets the server apply the Adult fare', async () => {
+    const defaultMock = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((url, options) => url.includes('/api/rider-categories')
+      ? Promise.resolve(Response.json({}, { status: 503 }))
+      : defaultMock(url, options));
+    const user = userEvent.setup();
+    render(<TripSearch />);
+
+    await user.type(screen.getByLabelText('From'), 'Union');
+    await user.click(await screen.findByText('Union Station'));
+    await user.type(screen.getByLabelText('To'), 'End');
+    await user.click(await screen.findByText('End Point'));
+    expect(screen.getByLabelText('Rider category')).toHaveDisplayValue('Adult');
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'Search', exact: true }));
+    const searchCall = fetchMock.mock.calls.find(([url]) => url.includes('/api/search/routes'));
+    expect(JSON.parse(searchCall[1].body)).not.toHaveProperty('category_id');
   });
 
   it('uses a guest search in memory and starts clean when Trip Search is reopened', async () => {

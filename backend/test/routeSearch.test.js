@@ -338,6 +338,17 @@ test("rejects an unknown rider category without running the search", async (t) =
   assert.ok(calls.every((call) => !/find_routes/.test(call.sql)));
 });
 
+test("rejects malformed and out-of-range category IDs without querying PostgreSQL", async (t) => {
+  const calls = mockSearch(t, [sampleRoute]);
+
+  for (const categoryId of [true, [5], {}, 0, -1, 2.5, "1e0", " ", 2147483648, "2147483648"]) {
+    const response = await request(app).post(SEARCH_URL).send({ ...validSearch, category_id: categoryId });
+    assert.strictEqual(response.status, 400, JSON.stringify(categoryId));
+    assert.strictEqual(response.body.code, "INVALID_CATEGORY");
+  }
+  assert.deepStrictEqual(calls, []);
+});
+
 test("applyDiscount rounds the discounted fare to cents", () => {
   assert.strictEqual(applyDiscount(3.3, 31.82), 2.25);
   assert.strictEqual(applyDiscount(3.3, 0), 3.3);

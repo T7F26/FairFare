@@ -344,8 +344,11 @@ app.post("/api/search/routes", async (req, res) => {
     // Rider category is optional; without one the adult fare is used.
     let categoryId = null;
     if (category_id !== undefined && category_id !== null && category_id !== "") {
-      categoryId = Number(category_id);
-      const known = Number.isInteger(categoryId) && categoryId > 0
+      // Accept integer JSON numbers or digit strings, within PostgreSQL's integer range.
+      categoryId = typeof category_id === "string" && /^\d+$/.test(category_id)
+        ? Number(category_id)
+        : category_id;
+      const known = Number.isInteger(categoryId) && categoryId >= 1 && categoryId <= 2147483647
         ? await pool.query("SELECT 1 FROM rider_categories WHERE category_id = $1", [categoryId])
         : { rows: [] };
       if (known.rows.length === 0) {
