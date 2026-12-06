@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from 'react'
 import StartingPointInput from './StartingPointInput.jsx'
+import { getSavedCategoryId } from './riderProfile.js'
 import RouteResults from './RouteResults.jsx'
 import FareBreakdown from './FareBreakdown.jsx'
 import './TripSearch.css'
@@ -15,7 +16,8 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 // An empty ID uses the backend's Adult fare when categories are unavailable.
 const ADULT_WITHOUT_CATEGORY_ID = { category_id: '', category_name: 'Adult' }
 
-export default function TripSearch() {
+// A rider who is not a guest starts with the category saved on the Rider Profile screen.
+export default function TripSearch({ isGuest = false }) {
   // The chosen starting point is kept here so the Search button (R15) can use it.
   const [startingPoint, setStartingPoint] = useState(null)
   // The chosen destination is kept here for the "To" field (#63).
@@ -44,7 +46,9 @@ export default function TripSearch() {
             (cat) => String(cat.category_name || '').toLowerCase() === 'adult'
           )
           setRiderCategories(adult ? rows : [ADULT_WITHOUT_CATEGORY_ID, ...rows])
-          setSelectedCategoryId(String(adult?.category_id ?? ''))
+          const savedId = isGuest ? '' : getSavedCategoryId()
+          const saved = rows.find((cat) => String(cat.category_id) === savedId)
+          setSelectedCategoryId(String(saved ? saved.category_id : adult?.category_id ?? ''))
         }
       })
       .catch(() => {
@@ -54,7 +58,7 @@ export default function TripSearch() {
     return () => {
       isCurrent = false
     }
-  }, [])
+  }, [isGuest])
 
   async function handleSearch(event) {
     event.preventDefault()
