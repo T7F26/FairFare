@@ -16,8 +16,18 @@ export default function RouteResults({
   routes = [],
   onSelectRoute,
   onShowFareBreakdown,
+  sortBy: controlledSortBy,
+  onSortChange,
 }) {
-    const[sortBy, setSortBy] = useState('lowest-fare');
+    const[internalSortBy, setInternalSortBy] = useState('lowest-fare');
+    const sortBy = controlledSortBy ?? internalSortBy;
+    const handleSortChange = (nextSort) => {
+      if (onSortChange) {
+        onSortChange(nextSort);
+      } else {
+        setInternalSortBy(nextSort);
+      }
+    };
     const getSafeFare = (r) => r.total_fare ?? Infinity;
     const getSafeTime = (r) => r.travel_time_minutes ?? Infinity;
   const sortedRoutes = [...routes].sort((a,b)=>{
@@ -56,7 +66,7 @@ export default function RouteResults({
         <>
         <div className="sort-controls">
           <label htmlFor="sort-routes">Sort by:</label>
-          <select id="sort-routes" value={sortBy} onChange={(e)=>setSortBy(e.target.value)}>
+          <select id="sort-routes" value={sortBy} onChange={(e)=>handleSortChange(e.target.value)}>
             <option value="lowest-fare">Lowest fare</option>
             <option value="shortest-time">Shortest time</option>
           </select>

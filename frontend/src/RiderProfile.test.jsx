@@ -2,9 +2,9 @@ import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import App from './App';
-import RiderProfile from './RiderProfile';
-import TripSearch from './TripSearch';
+import App from './App.jsx';
+import RiderProfile from './RiderProfile.jsx';
+import TripSearch from './TripSearch.jsx';
 
 // Unit tests for Select Rider Category: choosing and saving a category on the Rider Profile screen.
 
