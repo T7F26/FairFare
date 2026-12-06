@@ -1,0 +1,55 @@
+/* Rider Profile screen (Select Rider Category story) */
+.rider-profile {
+  max-width: 520px;
+  margin: 40px auto;
+  padding: 24px;
+  border: 1px solid #444;
+  border-radius: 8px;
+}
+
+.rider-profile h1 {
+  margin: 0 0 12px;
+}
+
+.rider-profile-current {
+  margin: 0 0 20px;
+  color: #ccc;
+}
+
+.rider-profile label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: bold;
+}
+
+.rider-profile select {
+  width: 100%;
+  padding: 10px;
+  font-size: 1rem;
+  color: #222;
+}
+
+.rider-profile-error {
+  margin: 10px 0 0;
+  color: #ff6b6b;
+  font-weight: bold;
+}
+
+.rider-profile-saved {
+  margin: 10px 0 0;
+  color: #7ddc8a;
+  font-weight: bold;
+}
+
+.rider-profile-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.rider-profile-actions button {
+  padding: 10px 20px;
+  font-size: 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
