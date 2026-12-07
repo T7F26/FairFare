@@ -1,3 +1,4 @@
+
 "use strict";
 // FairFare Backend
 
@@ -8,12 +9,14 @@ const express = require("express");
 const cors = require("cors");
 const multer = require("multer");
 const pool = require("./db");
+
 // Keep the module objects (not destructured) so the unit tests can mock them
 const gtfs = require("./validation/gtfs");
 const gtfsImport = require("./gtfsImport");
 const fareChanges = require("./fareChanges");
 const riderCategories = require("./riderCategories");
 const { attachRouteFares, compareRoutesByLowestFare } = require("./routeFare");
+const fareTestRunner = require("./fareTestRunner");
 
 const app = express();
 
@@ -401,10 +404,62 @@ app.post("/api/fare-tests", async (req, res) => {
   }
 });
 
+// Issue #115: Run one saved fare test.
+app.post("/api/fare-tests/:id/run", async (req, res) => {
+  try {
+    const testId = Number(req.params.id);
+
+    if (!Number.isSafeInteger(testId) || testId < 1) {
+      return res.status(400).json({ error: "Invalid test ID." });
+    }
+
+    const result = await fareTestRunner.runFareTest(testId);
+
+    if (!result) {
+      return res.status(404).json({ error: "Fare test not found." });
+    }
+
+    return res.status(200).json(result);
+  } catch (error) {
+    console.error("Running fare test failed:", error);
+    return res.status(500).json({ error: "Could not run fare test." });
+  }
+});
+
+// Issue #115: Run all saved fare tests, with limited parallelism.
+app.post("/api/fare-tests/run-all", async (req, res) => {
+  try {
+    const saved = await pool.query(
+      "SELECT test_id FROM fare_test ORDER BY test_id"
+    );
+
+    const ids = saved.rows.map((row) => row.test_id);
+    const results = new Array(ids.length);
+    let cursor = 0;
+
+    const worker = async () => {
+      while (cursor < ids.length) {
+        const index = cursor++;
+        results[index] = await fareTestRunner.runFareTest(ids[index]);
+      }
+    };
+
+    await Promise.all(
+      Array.from({ length: Math.min(4, ids.length) }, worker)
+    );
+
+    return res.status(200).json({ results });
+  } catch (error) {
+    console.error("Running all fare tests failed:", error);
+    return res.status(500).json({ error: "Could not run fare tests." });
+  }
+});
+
 app.get("/api/stops/search", async (req, res) => {
   try {
     const query = req.query.q;
     if (!query || query.length < 3) return res.json([]);
+
     const result = await pool.query(
       `SELECT stop_id, stop_name, stop_lat, stop_lon
        FROM stops
@@ -412,6 +467,7 @@ app.get("/api/stops/search", async (req, res) => {
        LIMIT 5`,
       [`%${query}%`]
     );
+
     res.json(result.rows);
   } catch (error) {
     console.error("Stop search failed:", error);
@@ -421,7 +477,17 @@ app.get("/api/stops/search", async (req, res) => {
 
 app.post("/api/search/routes", async (req, res) => {
   try {
-    const { start_lat, start_lon, end_lat, end_lon, departure_time, travel_date, category_id, payment_method } = req.body;
+    const {
+      start_lat,
+      start_lon,
+      end_lat,
+      end_lon,
+      departure_time,
+      travel_date,
+      category_id,
+      payment_method
+    } = req.body;
+
     const parsedStartLat = Number(start_lat);
     const parsedStartLon = Number(start_lon);
     const parsedEndLat = Number(end_lat);
@@ -443,14 +509,28 @@ app.post("/api/search/routes", async (req, res) => {
 
     // Rider category is optional; without one the adult fare is used.
     let categoryId = null;
-    if (category_id !== undefined && category_id !== null && category_id !== "") {
+
+    if (
+      category_id !== undefined &&
+      category_id !== null &&
+      category_id !== ""
+    ) {
       // Accept integer JSON numbers or digit strings, within PostgreSQL's integer range.
-      categoryId = typeof category_id === "string" && /^\d+$/.test(category_id)
-        ? Number(category_id)
-        : category_id;
-      const known = Number.isInteger(categoryId) && categoryId >= 1 && categoryId <= 2147483647
-        ? await pool.query("SELECT 1 FROM rider_categories WHERE category_id = $1", [categoryId])
-        : { rows: [] };
+      categoryId =
+        typeof category_id === "string" && /^\d+$/.test(category_id)
+          ? Number(category_id)
+          : category_id;
+
+      const known =
+        Number.isInteger(categoryId) &&
+        categoryId >= 1 &&
+        categoryId <= 2147483647
+          ? await pool.query(
+              "SELECT 1 FROM rider_categories WHERE category_id = $1",
+              [categoryId]
+            )
+          : { rows: [] };
+
       if (known.rows.length === 0) {
         return res.status(400).json({
           code: "INVALID_CATEGORY",
@@ -461,7 +541,14 @@ app.post("/api/search/routes", async (req, res) => {
 
     const result = await pool.query(
       "SELECT * FROM find_routes($1, $2, $3, $4, $5, $6)",
-      [parsedStartLat, parsedStartLon, parsedEndLat, parsedEndLon, departure_time, searchDate]
+      [
+        parsedStartLat,
+        parsedStartLon,
+        parsedEndLat,
+        parsedEndLon,
+        departure_time,
+        searchDate
+      ]
     );
 
     if (result.rows.length === 0) {
@@ -471,11 +558,19 @@ app.post("/api/search/routes", async (req, res) => {
       });
     }
 
-    const routesWithFares = await attachRouteFares(result.rows, { categoryId, paymentMethod: payment_method });
+    const routesWithFares = await attachRouteFares(result.rows, {
+      categoryId,
+      paymentMethod: payment_method
+    });
+
     routesWithFares.sort(compareRoutesByLowestFare);
-    return res.status(200).json({ routes: routesWithFares });
+
+    return res.status(200).json({
+      routes: routesWithFares
+    });
   } catch (error) {
     console.error("Route search failed: ", error);
+
     return res.status(500).json({
       code: "SEARCH_FAILED",
       message: "An error occurred while searching for routes.",
@@ -486,6 +581,7 @@ app.post("/api/search/routes", async (req, res) => {
 // Start the server only when this file is run directly (not in tests)
 if (require.main === module) {
   const port = process.env.PORT || 4000;
+
   app.listen(port, () => {
     console.log(`Backend listening on port ${port}`);
   });
