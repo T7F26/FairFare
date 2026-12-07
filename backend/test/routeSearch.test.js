@@ -64,6 +64,7 @@ test("returns the routes found for a valid search", async (t) => {
       total_fare: null,
       fare_breakdown: [],
       travel_time_minutes: 35,
+      is_cheapest: false,
     },
   ]);
   assert.strictEqual(calls.length, 2);
