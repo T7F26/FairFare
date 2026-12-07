@@ -270,17 +270,6 @@ async function attachRouteFares(routes, options = {}) {
   });
 }
 
-// Reference assertion for backend/test/routeSearch.test.js:
-// assert.deepStrictEqual(response.body.routes, [
-//   {
-//     ...sampleRoute,
-//     total_fare: null,
-//     fare_breakdown: [],
-//     travel_time_minutes: 35,
-//     is_cheapest: false,
-//   },
-// ]);
-
 module.exports = {
   attachRouteFares,
   applyDiscount,
