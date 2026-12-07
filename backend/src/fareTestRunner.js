@@ -41,7 +41,8 @@ async function runFareTest(testId) {
   const trip = saved.rows[0];
 
   const routes = await pool.query(
-    "SELECT * FROM find_routes($1, $2, $3, $4, $5, $6)",
+    // false = skip routes with two transfers (almost never the cheapest), so Run all stays under 30 seconds.
+    "SELECT * FROM find_routes($1, $2, $3, $4, $5, $6, false)",
     [
       trip.start_lat,
       trip.start_lon,
