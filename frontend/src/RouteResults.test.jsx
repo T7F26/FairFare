@@ -529,3 +529,4 @@ describe('Sort by Shortest Time - Issue #105', () => {
     expect(displayedOrder()).toEqual(['First', 'Second']);
   });
 });
+
