@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import "./StartingPointInput.css";
+import { PRESTO, getOfficialFareMessage, findAdultCategoryId } from "./fareTestForm.js";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
@@ -92,7 +93,7 @@ export default function FareTests() {
   const [destText, setDestText] = useState("");
   const [destStop, setDestStop] = useState(null);
   const [categoryId, setCategoryId] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("1");
+  const [paymentMethod, setPaymentMethod] = useState(PRESTO);
   const [officialFare, setOfficialFare] = useState("");
   const [savedTests, setSavedTests] = useState([]);
   const [message, setMessage] = useState("");
@@ -109,7 +110,7 @@ export default function FareTests() {
         const list = Array.isArray(catData) ? catData : [];
         setCategories(list);
         if (list.length > 0) {
-          setCategoryId((prev) => prev || String(list[0].category_id));
+          setCategoryId((prev) => prev || findAdultCategoryId(list) || String(list[0].category_id));
         }
       }
 
@@ -137,7 +138,7 @@ export default function FareTests() {
           const list = Array.isArray(catData) ? catData : [];
           setCategories(list);
           if (list.length > 0) {
-            setCategoryId((prev) => prev || String(list[0].category_id));
+            setCategoryId((prev) => prev || findAdultCategoryId(list) || String(list[0].category_id));
           }
         }
 
@@ -164,10 +165,16 @@ export default function FareTests() {
       return;
     }
 
-    if (!officialFare.trim() || Number.isNaN(Number(officialFare)) || Number(officialFare) < 0) {
-      setMessage("Enter a valid official fare.");
+    // Official fare messages (task #111).
+    const fareMessage = getOfficialFareMessage(officialFare);
+    if (fareMessage) {
+      setMessage(fareMessage);
       return;
     }
+
+    // Fallback values: Adult when no category is chosen, PRESTO when no payment method is chosen.
+    const chosenCategoryId = categoryId || findAdultCategoryId(categories);
+    const chosenPaymentMethod = paymentMethod === "" ? PRESTO : paymentMethod;
 
     try {
       const res = await fetch(`${API_URL}/api/fare-tests`, {
@@ -176,9 +183,9 @@ export default function FareTests() {
         body: JSON.stringify({
           origin_stop_id: startStop.stop_id,
           destination_stop_id: destStop.stop_id,
-          category_id: Number(categoryId),
-          payment_method: Number(paymentMethod),
-          official_fare: officialFare.trim(),
+          category_id: Number(chosenCategoryId),
+          payment_method: Number(chosenPaymentMethod),
+          official_fare: Number(officialFare.trim().replace("$", "")),
         }),
       });
 
@@ -267,13 +274,14 @@ export default function FareTests() {
             inputMode="decimal"
             value={officialFare}
             onChange={(e) => setOfficialFare(e.target.value)}
+            aria-invalid={message === "Enter the official fare" || message === "Enter a fare in dollars and cents"}
           />
         </div>
 
         <button type="submit" disabled={!categoryId}>Add test trip</button>
       </form>
 
-      {message && <p>{message}</p>}
+      {message && <p role="status">{message}</p>}
 
       <section>
         <h2>Saved Test Trips</h2>

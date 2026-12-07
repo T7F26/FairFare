@@ -353,6 +353,11 @@ app.post("/api/fare-tests", async (req, res) => {
 
     const parsedOfficialFare = isEmptyFare ? Number.NaN : Number(official_fare);
 
+    // An empty official fare gets its own message instead of being saved as $0.00 (task #111).
+    if (isEmptyFare) {
+      return res.status(400).json({ error: "Enter the official fare" });
+    }
+
     if (
       !cleanOriginStopId ||
       !cleanDestinationStopId ||
