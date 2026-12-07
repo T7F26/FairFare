@@ -308,7 +308,7 @@ app.get("/api/fare-tests", async (req, res) => {
       SELECT
         ft.test_id,
         ft.category_id,
-        rc.name AS category_name,
+        rc.category_name AS category_name,
         ft.origin_stop_id,
         s1.stop_name AS origin_stop_name,
         ft.destination_stop_id,

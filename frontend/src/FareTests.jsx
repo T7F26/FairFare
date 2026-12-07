@@ -11,14 +11,11 @@ function StopSuggestionInput({ id, label, value, onChangeText, onSelectStop }) {
   useEffect(() => {
     if (value === selectedRef.current) return;
     if (value.trim().length < 3) {
-      setSuggestions([]);
-      setIsLoading(false);
       return;
     }
 
     let ignore = false;
     const timer = setTimeout(async () => {
-      setIsLoading(true);
       try {
         const res = await fetch(
           `${API_URL}/api/stops/search?q=${encodeURIComponent(value.trim())}`
@@ -45,6 +42,7 @@ function StopSuggestionInput({ id, label, value, onChangeText, onSelectStop }) {
     onChangeText(stop.stop_name);
     onSelectStop(stop);
     setSuggestions([]);
+    setIsLoading(false);
   };
 
   return (
@@ -57,9 +55,16 @@ function StopSuggestionInput({ id, label, value, onChangeText, onSelectStop }) {
         placeholder="Enter a stop name (min 3 characters)"
         autoComplete="off"
         onChange={(e) => {
+          const nextValue = e.target.value;
           selectedRef.current = null;
-          onChangeText(e.target.value);
+          onChangeText(nextValue);
           onSelectStop(null);
+          if (nextValue.trim().length < 3) {
+            setSuggestions([]);
+            setIsLoading(false);
+          } else {
+            setIsLoading(true);
+          }
         }}
       />
       {isLoading && <p className="status-message">Searching...</p>}
@@ -118,7 +123,36 @@ export default function FareTests() {
   }
 
   useEffect(() => {
-    loadData();
+    let active = true;
+    (async () => {
+      try {
+        const [catRes, testRes] = await Promise.all([
+          fetch(`${API_URL}/api/rider-categories`),
+          fetch(`${API_URL}/api/fare-tests`),
+        ]);
+        if (!active) return;
+
+        if (catRes.ok) {
+          const catData = await catRes.json();
+          const list = Array.isArray(catData) ? catData : [];
+          setCategories(list);
+          if (list.length > 0) {
+            setCategoryId((prev) => prev || String(list[0].category_id));
+          }
+        }
+
+        if (testRes.ok) {
+          const testData = await testRes.json();
+          setSavedTests(Array.isArray(testData) ? testData : []);
+        }
+      } catch (err) {
+        console.error("Failed to load Fare Tests:", err);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleSubmit(e) {
@@ -191,7 +225,7 @@ export default function FareTests() {
           >
             {categories.map((cat) => (
               <option key={cat.category_id} value={cat.category_id}>
-                {cat.name || `Category ${cat.category_id}`}
+                {cat.category_name || cat.name || `Category ${cat.category_id}`}
               </option>
             ))}
           </select>
@@ -213,12 +247,10 @@ export default function FareTests() {
           <label htmlFor="fare-test-official-fare">Official Fare</label>
           <input
             id="fare-test-official-fare"
-            type="number"
-            step="0.01"
-            min="0"
+            type="text"
+            inputMode="decimal"
             value={officialFare}
             onChange={(e) => setOfficialFare(e.target.value)}
-            required
           />
         </div>
 
