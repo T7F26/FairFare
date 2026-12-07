@@ -86,6 +86,39 @@ function StopSuggestionInput({ id, label, value, onChangeText, onSelectStop }) {
   );
 }
 
+function formatTestResult(test) {
+  const hasCalculatedFare =
+    test.calculated_fare !== null &&
+    test.calculated_fare !== undefined &&
+    test.calculated_fare !== "" &&
+    Number.isFinite(Number(test.calculated_fare));
+  const hasOfficialFare =
+    test.official_fare !== null &&
+    test.official_fare !== undefined &&
+    test.official_fare !== "" &&
+    Number.isFinite(Number(test.official_fare));
+
+  if (!hasCalculatedFare || !hasOfficialFare) {
+    return test.result ?? "";
+  }
+
+  const calcCents = Math.round(Number(test.calculated_fare) * 100);
+  const officialCents = Math.round(Number(test.official_fare) * 100);
+  const calcFormatted = `$${(calcCents / 100).toFixed(2)}`;
+  const officialFormatted = `$${(officialCents / 100).toFixed(2)}`;
+
+  if (test.result === "Pass" || (test.result !== "Fail" && calcCents === officialCents)) {
+    return "Pass";
+  }
+
+  if (test.result === "Fail" || calcCents !== officialCents) {
+    const diffFormatted = `$${(Math.abs(calcCents - officialCents) / 100).toFixed(2)}`;
+    return `Fail (FairFare: ${calcFormatted}, Official: ${officialFormatted}, Diff: ${diffFormatted})`;
+  }
+
+  return test.result ?? "";
+}
+
 export default function FareTests() {
   const [categories, setCategories] = useState([]);
   const [startText, setStartText] = useState("");
@@ -340,7 +373,7 @@ export default function FareTests() {
                   test.calculated_fare === null || test.calculated_fare === undefined
                     ? ""
                     : `$${Number(test.calculated_fare).toFixed(2)}`;
-                const resultValue = test.result ?? "";
+                const resultValue = formatTestResult(test);
 
                 return (
                   <tr key={test.test_id}>
