@@ -25,10 +25,14 @@ export default function RouteDetails({ route, onBack }) {
   const hasTransfer = Boolean(
     route.route_2 ||
       route.agency_2 ||
+      route.transfer_stop_1 ||
+      route.transfer_stop_2 ||
       route.transfer_stop ||
       route.depart_2 ||
       route.arrive_2
   );
+
+  const firstTransferStop = route.transfer_stop_1 || route.transfer_stop;
 
   return (
     <section className="route-details fare-breakdown">
@@ -66,6 +70,12 @@ export default function RouteDetails({ route, onBack }) {
         </p>
       </div>
 
+      {hasTransfer && firstTransferStop && (
+        <p className="transfer-stop">
+          <strong>Transfer at:</strong> {firstTransferStop}
+        </p>
+      )}
+
       {hasMiddleRide && (
         <div className="ride-leg middle-ride-details">
           <h3>Middle Ride</h3>
@@ -84,14 +94,15 @@ export default function RouteDetails({ route, onBack }) {
         </div>
       )}
 
+      {hasMiddleRide && route.transfer_stop_2 && (
+        <p className="transfer-stop">
+          <strong>Transfer at:</strong> {route.transfer_stop_2}
+        </p>
+      )}
+
       {hasTransfer && (
         <div className="ride-leg transfer-details">
           <h3>{hasMiddleRide ? 'Final Ride' : 'Second Ride'}</h3>
-          {route.transfer_stop && (
-            <p>
-              <strong>Transfer at:</strong> {route.transfer_stop}
-            </p>
-          )}
           <p>
             <strong>Agency:</strong> {route.agency_2 || 'Unknown'}
           </p>
