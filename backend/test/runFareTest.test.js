@@ -82,7 +82,7 @@ test("a test trip with a different official fare fails and shows the difference"
   assert.equal(res.body.difference, -0.7);
 });
 
-test("the trip is searched at 08:00 on the next weekday", async (t) => {
+test("the trip is searched at 08:00 on the next weekday, without two-transfer routes", async (t) => {
   const calls = mockDatabase(t, { officialFare: "3.30" });
 
   await request(app).post("/api/fare-tests/4/run");
@@ -90,6 +90,7 @@ test("the trip is searched at 08:00 on the next weekday", async (t) => {
   const search = calls.find((call) => call.sql.includes("find_routes"));
   assert.equal(search.parameters[4], "08:00:00");
   assert.equal(search.parameters[5], nextWeekday());
+  assert.match(search.sql, /find_routes\(\$1, \$2, \$3, \$4, \$5, \$6, false\)/);
 });
 
 test("a trip with no routes is saved as No routes found", async (t) => {
