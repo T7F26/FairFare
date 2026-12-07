@@ -301,6 +301,94 @@ app.post("/api/admin/schedules/publish", async (req, res) => {
   }
 });
 
+// Fare Tests: list saved test trips and create a new test trip - Issue #110
+app.get("/api/fare-tests", async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT
+        ft.test_id,
+        ft.category_id,
+        rc.name AS category_name,
+        ft.origin_stop_id,
+        s1.stop_name AS origin_stop_name,
+        ft.destination_stop_id,
+        s2.stop_name AS destination_stop_name,
+        ft.payment_method,
+        ft.official_fare,
+        ft.calculated_fare,
+        ft.result,
+        ft.tested_at
+      FROM fare_test ft
+      LEFT JOIN rider_categories rc ON rc.category_id = ft.category_id
+      LEFT JOIN stops s1 ON s1.stop_id = ft.origin_stop_id
+      LEFT JOIN stops s2 ON s2.stop_id = ft.destination_stop_id
+      ORDER BY ft.test_id DESC
+    `);
+    return res.status(200).json(result.rows);
+  } catch (error) {
+    console.error("Loading fare tests failed:", error);
+    return res.status(500).json({ error: "Could not load fare tests." });
+  }
+});
+
+app.post("/api/fare-tests", async (req, res) => {
+  try {
+    const {
+      origin_stop_id,
+      destination_stop_id,
+      category_id,
+      payment_method,
+      official_fare,
+    } = req.body;
+
+    const cleanOriginStopId = typeof origin_stop_id === "string" ? origin_stop_id.trim() : "";
+    const cleanDestinationStopId = typeof destination_stop_id === "string" ? destination_stop_id.trim() : "";
+    const parsedCategoryId = Number(category_id);
+    const parsedPaymentMethod = Number(payment_method);
+    const parsedOfficialFare = Number(official_fare);
+
+    if (
+      !cleanOriginStopId ||
+      !cleanDestinationStopId ||
+      !Number.isInteger(parsedCategoryId) ||
+      parsedCategoryId < 1 ||
+      ![0, 1].includes(parsedPaymentMethod) ||
+      !Number.isFinite(parsedOfficialFare) ||
+      parsedOfficialFare < 0
+    ) {
+      return res.status(400).json({ error: "Missing or invalid fare test fields." });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO fare_test (
+         category_id,
+         origin_stop_id,
+         destination_stop_id,
+         payment_method,
+         official_fare,
+         tested_at
+       )
+       VALUES ($1, $2, $3, $4, $5, NOW())
+       RETURNING *`,
+      [
+        parsedCategoryId,
+        cleanOriginStopId,
+        cleanDestinationStopId,
+        parsedPaymentMethod,
+        parsedOfficialFare,
+      ]
+    );
+
+    return res.status(201).json(result.rows[0]);
+  } catch (error) {
+    if (error && error.code === "23503") {
+      return res.status(400).json({ error: "Invalid category or stop reference." });
+    }
+    console.error("Saving fare test failed:", error);
+    return res.status(500).json({ error: "Could not save fare test." });
+  }
+});
+
 app.get("/api/stops/search", async (req, res) => {
   try {
     const query = req.query.q;

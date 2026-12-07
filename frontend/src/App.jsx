@@ -1,3 +1,4 @@
+import FareTests from './FareTests.jsx'
 import GuestSavedRoutes from './GuestSavedRoutes.jsx'
 import { useState } from 'react'
 import ImportData from './ImportData.jsx'
@@ -120,6 +121,14 @@ function App() {
 
         <button
           type="button"
+          onClick={() => setScreen('fare-tests')}
+          disabled={screen === 'fare-tests'}
+        >
+          Fare Tests
+        </button>
+
+        <button
+          type="button"
           onClick={() => setScreen('categories')}
           disabled={screen === 'categories'}
         >
@@ -134,6 +143,8 @@ function App() {
           onBackToImport={() => setScreen('import')}
         />
       )}
+
+      {screen === 'fare-tests' && <FareTests />}
 
       {screen === 'categories' && <RiderCategories />}
     </>
