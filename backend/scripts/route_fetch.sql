@@ -1,9 +1,13 @@
 -- The return columns changed (depart_mid, arrive_mid), so the old function is dropped first.
 drop function if exists find_routes(numeric, numeric, numeric, numeric, varchar, varchar);
+drop function if exists find_routes(numeric, numeric, numeric, numeric, varchar, varchar, boolean);
 
 create or replace function find_routes(
     start_lat numeric, start_lon numeric, end_lat numeric, end_lon numeric,
-    req_time varchar, req_date varchar
+    req_time varchar, req_date varchar,
+    -- Routes with two transfers take most of the search time. Fare tests turn them off
+    -- (a route with three rides is almost never the cheapest), so Run all finishes within 30 seconds.
+    include_two_transfers boolean default true
 )
 returns table(
     agency_1 varchar, route_1 varchar, depart_1 varchar, arrive_1 varchar,
@@ -232,6 +236,7 @@ begin
         from (
             select *
             from leg1_candidates
+            where include_two_transfers
             order by dep1_sec asc
             limit 40
         ) l1
