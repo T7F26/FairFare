@@ -1,4 +1,3 @@
-
 "use strict";
 // FairFare Backend
 
@@ -15,7 +14,7 @@ const gtfs = require("./validation/gtfs");
 const gtfsImport = require("./gtfsImport");
 const fareChanges = require("./fareChanges");
 const riderCategories = require("./riderCategories");
-const { attachRouteFares, compareRoutesByLowestFare } = require("./routeFare");
+const { attachRouteFares, compareRoutesByLowestFare, markCheapestRoutes } = require("./routeFare");
 const fareTestRunner = require("./fareTestRunner");
 
 const app = express();
@@ -558,10 +557,12 @@ app.post("/api/search/routes", async (req, res) => {
       });
     }
 
-    const routesWithFares = await attachRouteFares(result.rows, {
-      categoryId,
-      paymentMethod: payment_method
-    });
+    const routesWithFares = markCheapestRoutes(
+      await attachRouteFares(result.rows, {
+        categoryId,
+        paymentMethod: payment_method
+      })
+    );
 
     routesWithFares.sort(compareRoutesByLowestFare);
 

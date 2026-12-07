@@ -94,6 +94,35 @@ function calculateTripTravelTimeMinutes(route) {
 
 const toCents = (amount) => Math.round(amount * 100) / 100;
 
+function fareToCentsInt(totalFare) {
+  if (totalFare === null || totalFare === undefined || totalFare === "") return null;
+  const num = Number(totalFare);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return Math.round(num * 100);
+}
+
+// Marks is_cheapest: true on every route matching the lowest valid total_fare in cents.
+// Ignores routes without a valid fare and marks all tied routes as cheapest.
+function markCheapestRoutes(routes) {
+  if (!Array.isArray(routes) || routes.length === 0) return [];
+
+  let lowestCents = null;
+  for (const route of routes) {
+    const cents = fareToCentsInt(route?.total_fare);
+    if (cents !== null && (lowestCents === null || cents < lowestCents)) {
+      lowestCents = cents;
+    }
+  }
+
+  return routes.map((route) => {
+    const cents = fareToCentsInt(route?.total_fare);
+    return {
+      ...route,
+      is_cheapest: lowestCents !== null && cents !== null && cents === lowestCents,
+    };
+  });
+}
+
 // Works out the fare lines and total for one route, using the given price for each agency.
 // Returns null when an agency on the route has no fare.
 function priceRoute(route, prices, options) {
@@ -246,4 +275,5 @@ module.exports = {
   applyDiscount,
   calculateTripTravelTimeMinutes,
   compareRoutesByLowestFare,
+  markCheapestRoutes,
 };
