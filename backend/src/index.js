@@ -345,7 +345,14 @@ app.post("/api/fare-tests", async (req, res) => {
     const cleanDestinationStopId = typeof destination_stop_id === "string" ? destination_stop_id.trim() : "";
     const parsedCategoryId = Number(category_id);
     const parsedPaymentMethod = Number(payment_method);
-    const parsedOfficialFare = Number(official_fare);
+    // An empty official fare must not be saved as $0.00 (task #111).
+    const officialFareText = official_fare === null || official_fare === undefined
+      ? ""
+      : String(official_fare).trim();
+    if (!officialFareText) {
+      return res.status(400).json({ error: "Enter the official fare" });
+    }
+    const parsedOfficialFare = Number(officialFareText);
 
     if (
       !cleanOriginStopId ||
