@@ -96,6 +96,7 @@ export default function FareTests() {
   const [paymentMethod, setPaymentMethod] = useState(PRESTO);
   const [officialFare, setOfficialFare] = useState("");
   const [savedTests, setSavedTests] = useState([]);
+  const [runningId, setRunningId] = useState(null);
   const [message, setMessage] = useState("");
 
   async function loadData() {
@@ -207,6 +208,23 @@ export default function FareTests() {
     }
   }
 
+  async function runTests(id) {
+    setRunningId(id ?? "all");
+    setMessage("");
+    try {
+      const url = id
+        ? `${API_URL}/api/fare-tests/${id}/run`
+        : `${API_URL}/api/fare-tests/run-all`;
+      const res = await fetch(url, { method: "POST" });
+      if (!res.ok) throw new Error("run failed");
+      await loadData();
+    } catch {
+      setMessage("Could not run the fare test.");
+    } finally {
+      setRunningId(null);
+    }
+  }
+
   return (
     <main>
       <h1>Fare accuracy tests</h1>
@@ -285,6 +303,15 @@ export default function FareTests() {
 
       <section>
         <h2>Saved Test Trips</h2>
+        {savedTests.length > 0 && (
+          <button
+            type="button"
+            onClick={() => runTests()}
+            disabled={runningId !== null}
+          >
+            {runningId === "all" ? "Running tests..." : "Run all tests"}
+          </button>
+        )}
         {savedTests.length === 0 ? (
           <p>No saved test trips yet.</p>
         ) : (
@@ -295,6 +322,7 @@ export default function FareTests() {
                 <th>FairFare</th>
                 <th>Official</th>
                 <th>Result</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -320,6 +348,16 @@ export default function FareTests() {
                     <td>{fairFareValue}</td>
                     <td>{officialValue}</td>
                     <td>{resultValue}</td>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => runTests(test.test_id)}
+                        disabled={runningId !== null}
+                        aria-label={`Run test ${tripSummary}`}
+                      >
+                        {runningId === test.test_id ? "Running..." : "Run"}
+                      </button>
+                    </td>
                   </tr>
                 );
               })}
