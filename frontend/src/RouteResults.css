@@ -119,3 +119,20 @@
   border: 1px solid #ccc;
   border-radius: 4px;
 }
+
+/* "Cheapest" label beside the route name (Cheapest Route Marked story) */
+.route-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cheapest-label {
+  background: #222;
+  color: white;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.8rem;
+  font-weight: bold;
+}
