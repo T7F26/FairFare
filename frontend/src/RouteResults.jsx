@@ -91,10 +91,16 @@ export default function RouteResults({
               >
                 <div className="route-card-header">
                   <div>
-                    <h3>
-                      {route.route_1 || 'Transit Route'}
-                      {route.route_2 ? ` then ${route.route_2}` : ''}
-                    </h3>
+                    <div className="route-title-row">
+                      <h3>
+                        {route.route_1 || 'Transit Route'}
+                        {route.route_2 ? ` then ${route.route_2}` : ''}
+                      </h3>
+                      {/* Cheapest Route Marked: the backend sets is_cheapest on every route with the lowest fare. */}
+                      {route.is_cheapest === true && (
+                        <span className="cheapest-label">Cheapest</span>
+                      )}
+                    </div>
                     {agencies.length > 0 && (
                       <ul className="agency-labels" aria-label="Agencies used">
                         {agencies.map((agency, position) => (

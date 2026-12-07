@@ -530,3 +530,94 @@ describe('Sort by Shortest Time - Issue #105', () => {
   });
 });
 
+
+describe('Cheapest Route Marked', () => {
+  const cheapestRoute = (id, fare, time, isCheapest) => ({
+    id,
+    agency_1: 'ttc',
+    route_1: id,
+    start_stop_name: 'Scarborough Town Centre',
+    end_stop_name: 'Union Station',
+    total_fare: fare,
+    travel_time_minutes: time,
+    is_cheapest: isCheapest,
+  });
+
+  const cardFor = (routeName) =>
+    screen
+      .getAllByRole('article')
+      .find((card) => within(card).getByRole('heading', { level: 3 }).textContent === routeName);
+
+  it('shows "Cheapest" only on the route marked as cheapest', () => {
+    render(
+      <RouteResults
+        routes={[
+          cheapestRoute('Route 1', 3.3, 55, true),
+          cheapestRoute('Route 2', 4.6, 42, false),
+          cheapestRoute('Route 3', 5.1, 61, false),
+        ]}
+      />
+    );
+
+    expect(screen.getAllByText('Cheapest')).toHaveLength(1);
+    expect(within(cardFor('Route 1')).getByText('Cheapest')).toBeInTheDocument();
+    expect(within(cardFor('Route 2')).queryByText('Cheapest')).not.toBeInTheDocument();
+    expect(within(cardFor('Route 3')).queryByText('Cheapest')).not.toBeInTheDocument();
+  });
+
+  it('shows "Cheapest" on every route tied for the lowest fare', () => {
+    render(
+      <RouteResults
+        routes={[
+          cheapestRoute('Route A', 3.3, 55, true),
+          cheapestRoute('Route B', 3.3, 40, true),
+          cheapestRoute('Route C', 6.4, 30, false),
+        ]}
+      />
+    );
+
+    expect(screen.getAllByText('Cheapest')).toHaveLength(2);
+    expect(within(cardFor('Route C')).queryByText('Cheapest')).not.toBeInTheDocument();
+  });
+
+  it('shows no "Cheapest" label when no route is marked', () => {
+    render(
+      <RouteResults
+        routes={[
+          cheapestRoute('Route 1', 3.3, 55, false),
+          cheapestRoute('Route 2', 4.6, 42, undefined),
+        ]}
+      />
+    );
+
+    expect(screen.queryByText('Cheapest')).not.toBeInTheDocument();
+  });
+
+  it('keeps the label on the same route after sorting by shortest time', () => {
+    render(
+      <RouteResults
+        routes={[
+          cheapestRoute('Slow but cheap', 3.3, 55, true),
+          cheapestRoute('Fast', 4.6, 20, false),
+        ]}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Sort by/i), {
+      target: { value: 'shortest-time' },
+    });
+
+    const headings = screen
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent);
+    expect(headings).toEqual(['Fast', 'Slow but cheap']);
+    expect(within(cardFor('Slow but cheap')).getByText('Cheapest')).toBeInTheDocument();
+    expect(within(cardFor('Fast')).queryByText('Cheapest')).not.toBeInTheDocument();
+  });
+
+  it('does not change the route name in the heading', () => {
+    render(<RouteResults routes={[cheapestRoute('Route 1', 3.3, 55, true)]} />);
+
+    expect(screen.getByRole('heading', { level: 3, name: 'Route 1' })).toBeInTheDocument();
+  });
+});
