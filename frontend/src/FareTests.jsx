@@ -160,7 +160,12 @@ export default function FareTests() {
     setMessage("");
 
     if (!startStop || !destStop) {
-      setMessage("Select both start and destination stops from the suggestions.");
+      setMessage("Select both From and To stops from the suggestions.");
+      return;
+    }
+
+    if (!officialFare.trim() || Number.isNaN(Number(officialFare)) || Number(officialFare) < 0) {
+      setMessage("Enter a valid official fare.");
       return;
     }
 
@@ -173,12 +178,13 @@ export default function FareTests() {
           destination_stop_id: destStop.stop_id,
           category_id: Number(categoryId),
           payment_method: Number(paymentMethod),
-          official_fare: Number(officialFare),
+          official_fare: officialFare.trim(),
         }),
       });
 
       if (!res.ok) {
-        setMessage("Failed to save test trip.");
+        const errData = await res.json().catch(() => ({}));
+        setMessage(errData.error || "Failed to save test trip.");
         return;
       }
 
@@ -196,32 +202,42 @@ export default function FareTests() {
 
   return (
     <main>
-      <h1>Fare Tests</h1>
+      <h1>Fare accuracy tests</h1>
 
-      <form onSubmit={handleSubmit}>
+      <form
+        onSubmit={handleSubmit}
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "flex-end",
+          gap: "12px",
+          border: "1px solid #ccc",
+          padding: "12px",
+          borderRadius: "6px",
+        }}
+      >
         <StopSuggestionInput
-          id="fare-test-start"
-          label="Start"
+          id="fare-test-from"
+          label="From"
           value={startText}
           onChangeText={setStartText}
           onSelectStop={setStartStop}
         />
 
         <StopSuggestionInput
-          id="fare-test-destination"
-          label="Destination"
+          id="fare-test-to"
+          label="To"
           value={destText}
           onChangeText={setDestText}
           onSelectStop={setDestStop}
         />
 
         <div>
-          <label htmlFor="fare-test-category">Rider Category</label>
+          <label htmlFor="fare-test-category">Category</label>
           <select
             id="fare-test-category"
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
-            required
           >
             {categories.map((cat) => (
               <option key={cat.category_id} value={cat.category_id}>
@@ -232,7 +248,7 @@ export default function FareTests() {
         </div>
 
         <div>
-          <label htmlFor="fare-test-payment">Payment Method</label>
+          <label htmlFor="fare-test-payment">Payment</label>
           <select
             id="fare-test-payment"
             value={paymentMethod}
@@ -244,7 +260,7 @@ export default function FareTests() {
         </div>
 
         <div>
-          <label htmlFor="fare-test-official-fare">Official Fare</label>
+          <label htmlFor="fare-test-official-fare">Official fare</label>
           <input
             id="fare-test-official-fare"
             type="text"
@@ -254,7 +270,7 @@ export default function FareTests() {
           />
         </div>
 
-        <button type="submit" disabled={!categoryId}>Save</button>
+        <button type="submit" disabled={!categoryId}>Add test trip</button>
       </form>
 
       {message && <p>{message}</p>}
@@ -264,17 +280,43 @@ export default function FareTests() {
         {savedTests.length === 0 ? (
           <p>No saved test trips yet.</p>
         ) : (
-          <ul>
-            {savedTests.map((test) => (
-              <li key={test.test_id}>
-                <strong>Start:</strong> {test.origin_stop_name || test.origin_stop_id} |{" "}
-                <strong>Destination:</strong> {test.destination_stop_name || test.destination_stop_id} |{" "}
-                <strong>Category:</strong> {test.category_name || test.category_id} |{" "}
-                <strong>Payment:</strong> {Number(test.payment_method) === 1 ? "PRESTO" : "Cash"} |{" "}
-                <strong>Official Fare:</strong> ${Number(test.official_fare).toFixed(2)}
-              </li>
-            ))}
-          </ul>
+          <table>
+            <thead>
+              <tr>
+                <th>Test trip</th>
+                <th>FairFare</th>
+                <th>Official</th>
+                <th>Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              {savedTests.map((test) => {
+                const fromLabel = test.origin_stop_name || test.origin_stop_id;
+                const toLabel = test.destination_stop_name || test.destination_stop_id;
+                const categoryLabel = test.category_name || test.category_id;
+                const paymentLabel = Number(test.payment_method) === 1 ? "PRESTO" : "Cash";
+                const tripSummary = `${fromLabel} -> ${toLabel} (${categoryLabel}, ${paymentLabel})`;
+                const officialValue =
+                  test.official_fare === null || test.official_fare === undefined || test.official_fare === ""
+                    ? ""
+                    : `$${Number(test.official_fare).toFixed(2)}`;
+                const fairFareValue =
+                  test.calculated_fare === null || test.calculated_fare === undefined
+                    ? ""
+                    : `$${Number(test.calculated_fare).toFixed(2)}`;
+                const resultValue = test.result ?? "";
+
+                return (
+                  <tr key={test.test_id}>
+                    <td>{tripSummary}</td>
+                    <td>{fairFareValue}</td>
+                    <td>{officialValue}</td>
+                    <td>{resultValue}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
       </section>
     </main>

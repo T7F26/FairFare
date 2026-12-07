@@ -301,7 +301,7 @@ app.post("/api/admin/schedules/publish", async (req, res) => {
   }
 });
 
-// Fare Tests: list saved test trips and create a new test trip - Issue #110
+// Fare Tests: list saved test trips and create a new test trip - Issue #110 / Bug #477
 app.get("/api/fare-tests", async (req, res) => {
   try {
     const result = await pool.query(`
@@ -345,7 +345,13 @@ app.post("/api/fare-tests", async (req, res) => {
     const cleanDestinationStopId = typeof destination_stop_id === "string" ? destination_stop_id.trim() : "";
     const parsedCategoryId = Number(category_id);
     const parsedPaymentMethod = Number(payment_method);
-    const parsedOfficialFare = Number(official_fare);
+
+    const isEmptyFare =
+      official_fare === undefined ||
+      official_fare === null ||
+      (typeof official_fare === "string" && official_fare.trim() === "");
+
+    const parsedOfficialFare = isEmptyFare ? Number.NaN : Number(official_fare);
 
     if (
       !cleanOriginStopId ||
@@ -353,6 +359,7 @@ app.post("/api/fare-tests", async (req, res) => {
       !Number.isInteger(parsedCategoryId) ||
       parsedCategoryId < 1 ||
       ![0, 1].includes(parsedPaymentMethod) ||
+      isEmptyFare ||
       !Number.isFinite(parsedOfficialFare) ||
       parsedOfficialFare < 0
     ) {
