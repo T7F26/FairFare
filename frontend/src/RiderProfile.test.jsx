@@ -64,6 +64,7 @@ describe('Rider Profile', () => {
 
     await waitFor(() => expect(screen.getByRole('option', { name: 'Senior' })).toBeInTheDocument());
     await user.selectOptions(screen.getByLabelText('Rider category'), 'Senior');
+    await user.selectOptions(screen.getByLabelText('Payment method'), 'PRESTO tap');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(screen.getByRole('status')).toHaveTextContent('Rider category saved');
@@ -101,5 +102,25 @@ describe('Rider Profile', () => {
     await user.click(screen.getByRole('button', { name: 'Rider Profile' }));
 
     expect(screen.getByRole('heading', { name: 'Rider Profile' })).toBeInTheDocument();
+  });
+});
+
+describe('Choose a payment method message', () => {
+  it('shows "Choose a payment method" when saving without one', async () => {
+    const user = userEvent.setup();
+    render(<RiderProfile />);
+
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Senior' })).toBeInTheDocument());
+    await user.selectOptions(screen.getByLabelText('Rider category'), 'Senior');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose a payment method');
+    expect(localStorage.getItem('fairfare.paymentMethod')).toBeNull();
+  });
+
+  it('starts on "Choose a payment method" until a method is saved', async () => {
+    render(<RiderProfile />);
+
+    expect(screen.getByLabelText('Payment method')).toHaveValue('');
   });
 });
