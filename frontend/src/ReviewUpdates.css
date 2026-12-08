@@ -99,3 +99,48 @@
   opacity: 0.6;
   cursor: default;
 }
+
+/* Reject button with a reason box (Reject Fare Change story) */
+.review-updates .row-actions,
+.review-updates .action-buttons,
+.review-updates .reject-form-actions,
+.review-updates .reject-box-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.review-updates .reject-form,
+.review-updates .reject-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 260px;
+  margin-top: 8px;
+}
+
+.review-updates .reject-form label,
+.review-updates .reject-box label {
+  font-weight: bold;
+}
+
+.review-updates .reject-form input,
+.review-updates .reject-box input {
+  padding: 6px 8px;
+  border: 1px solid #999;
+  border-radius: 4px;
+}
+
+.review-updates .field-error {
+  margin: 0;
+  color: #a12622;
+  font-size: 13px;
+}
+
+.review-updates .reject-reason {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.review-updates .status.rejected {
+  color: #a12622;
+}

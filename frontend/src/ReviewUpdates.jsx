@@ -218,7 +218,10 @@ export default function ReviewUpdates({ onBackToImport }) {
     setSaveError('')
     setConfirmation('')
     setRejectErrors((current) => ({ ...current, [fareId]: '' }))
-    setSavingIds((current) => ({ ...current, [fareId]: true }))
+    setSavingIds((current) => ({
+      ...current,
+      [fareId]: true,
+    }))
     setStatuses((current) => ({ ...current, [fareId]: newStatus }))
     if (newStatus === 'waiting') {
       setReasons((current) => {
@@ -243,7 +246,10 @@ export default function ReviewUpdates({ onBackToImport }) {
       }
       setSaveError('Could not save the change. Try again.')
     } finally {
-      setSavingIds((current) => ({ ...current, [fareId]: false }))
+      setSavingIds((current) => ({
+        ...current,
+        [fareId]: false,
+      }))
     }
   }
 
