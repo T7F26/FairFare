@@ -284,9 +284,16 @@ async function attachRouteFares(routes, options = {}) {
         amount: -discountAmount,
       });
     }
+    let transfer_count = 0;
+    if(route.agency_mid){
+      transfer_count = 2;
+    }else if(route.agency_2){
+      transfer_count = 1;
+    }
 
     return {
       ...route,
+      transfer_count,
       travel_time_minutes: calculateTripTravelTimeMinutes(route),
       fare_breakdown: breakdown,
       total_fare: discounted.total,

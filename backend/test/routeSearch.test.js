@@ -356,3 +356,40 @@ test("applyDiscount rounds the discounted fare to cents", () => {
   assert.strictEqual(applyDiscount(3.3, undefined), 3.3);
   assert.strictEqual(applyDiscount(3.5, 100), 0);
 });
+
+test("sorts by fewest transfers, then by lowest fare as a tie-breaker", async (t) => {
+  const routes = [
+    { agency_1: 'ttc', agency_2: 'miway', route_1: '1', route_2: '2' }, 
+    { agency_1: 'ttc', agency_mid: 'miway', agency_2: 'gotransit', route_1: '1', route_2: '3' },
+    { agency_1: 'miway', agency_2: 'yrt', route_1: '1', route_2: '4' }, 
+    { agency_1: 'ttc', route_1: '1' }, 
+  ];
+
+  const fares = [
+    { agency_id: 'ttc', fare_id: 'ttc_adult', price: '3.30', payment_method: '0' },
+    { agency_id: 'miway', fare_id: 'miway_adult', price: '3.50', payment_method: '0' },
+    { agency_id: 'yrt', fare_id: 'yrt_adult', price: '4.00', payment_method: '0' },
+    { agency_id: 'gotransit', fare_id: 'go_adult', price: '6.40', payment_method: '0' },
+  ];
+  
+  mockSearchWithFares(t, routes, fares);
+
+  const response = await request(app).post(SEARCH_URL).send({ 
+    ...validSearch, 
+    sort_by: 'fewest-transfers'
+  });
+
+  assert.strictEqual(response.status, 200);
+  
+  assert.strictEqual(response.body.routes[0].transfer_count, 0);
+  assert.strictEqual(response.body.routes[0].total_fare, 3.30);
+
+  assert.strictEqual(response.body.routes[1].transfer_count, 1);
+  assert.strictEqual(response.body.routes[1].total_fare, 3.30);
+
+  assert.strictEqual(response.body.routes[2].transfer_count, 1);
+  assert.strictEqual(response.body.routes[2].total_fare, 3.50);
+
+  assert.strictEqual(response.body.routes[3].transfer_count, 2);
+  assert.strictEqual(response.body.routes[3].total_fare, 6.40);
+});
