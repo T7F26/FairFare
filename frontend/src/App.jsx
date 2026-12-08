@@ -15,19 +15,36 @@ function App() {
   // True once the rider chose "Continue as guest", for the other guest tasks to use.
   const [isGuest, setIsGuest] = useState(false)
 
+  // The same menu is shown on every screen, so riders and admins can reach any part of the app.
+  const menu = (
+    <nav className="app-nav" aria-label="FairFare menu">
+      <span className="app-nav-brand">FairFare</span>
+      <MenuButton current={view === 'main'} onClick={() => setView('main')}>
+        Home
+      </MenuButton>
+      <MenuButton current={view === 'rider'} onClick={() => setView('rider')}>
+        Find a trip
+      </MenuButton>
+      <MenuButton
+        current={view === 'profile'}
+        onClick={() => {
+          setIsGuest(false)
+          setView('profile')
+        }}
+      >
+        My Profile
+      </MenuButton>
+      <MenuButton current={view === 'admin'} onClick={() => setView('admin')}>
+        Admin
+      </MenuButton>
+    </nav>
+  )
+
   // Main Screen
   if (view === 'main') {
     return (
       <>
-        <nav className="admin-nav">
-          <button
-            type="button"
-            onClick={() => setView('admin')}
-          >
-            Admin
-          </button>
-        </nav>
-
+        {menu}
         <MainScreen
           onContinueAsGuest={() => {
             setIsGuest(true)
@@ -46,14 +63,7 @@ function App() {
   if (view === 'profile') {
     return (
       <>
-        <nav className="admin-nav">
-          <button type="button" onClick={() => setView('main')}>
-            Main Screen
-          </button>
-          <button type="button" onClick={() => setView('admin')}>
-            Admin
-          </button>
-        </nav>
+        {menu}
         <RiderProfile
           onFindTrip={() => {
             setIsGuest(false)
@@ -68,41 +78,19 @@ function App() {
   if (view === 'rider') {
     return (
       <>
-        <nav className="admin-nav">
-          <button
-            type="button"
-            onClick={() => setView('main')}
-          >
-            Main Screen
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setView('admin')}
-          >
-            Admin
-          </button>
-        </nav>
+        {menu}
         {isGuest && <GuestSavedRoutes />}
         <TripSearch isGuest={isGuest} />
-
         {/* Route Results Screen - Issue #69 */}
-        
       </>
     )
   }
 
-  // Admin screens
+  // Admin screens: the main menu, then the admin tabs
   return (
     <>
-      <nav className="admin-nav">
-        <button
-          type="button"
-          onClick={() => setView('rider')}
-        >
-          Trip Search
-        </button>
-
+      {menu}
+      <nav className="admin-nav" aria-label="Admin pages">
         <button
           type="button"
           onClick={() => setScreen('import')}
@@ -110,7 +98,6 @@ function App() {
         >
           Import Data
         </button>
-
         <button
           type="button"
           onClick={() => setScreen('review')}
@@ -118,7 +105,6 @@ function App() {
         >
           Review Updates
         </button>
-
         <button
           type="button"
           onClick={() => setScreen('fare-tests')}
@@ -126,7 +112,6 @@ function App() {
         >
           Fare Tests
         </button>
-
         <button
           type="button"
           onClick={() => setScreen('categories')}
@@ -136,7 +121,7 @@ function App() {
         </button>
       </nav>
 
-      {screen === 'import' && <ImportData />}
+      {screen === 'import' && <ImportData onOpenReview={() => setScreen('review')} />}
 
       {screen === 'review' && (
         <ReviewUpdates
@@ -148,6 +133,20 @@ function App() {
 
       {screen === 'categories' && <RiderCategories />}
     </>
+  )
+}
+
+// One button in the main menu; the current page is marked for screen readers and styled in blue.
+function MenuButton({ current, onClick, children }) {
+  return (
+    <button
+      type="button"
+      className={current ? 'app-nav-current' : undefined}
+      aria-current={current ? 'page' : undefined}
+      onClick={onClick}
+    >
+      {children}
+    </button>
   )
 }
 
