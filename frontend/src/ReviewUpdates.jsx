@@ -2,6 +2,7 @@
 // Story A5 - See Changed Fares, task #22: table of changed fares for admins
 // Story A6 - Approve Fare Change, task #27: Approve and Undo buttons
 // Task #29: Confirmation message when a fare is approved
+// Story Reject Fare Change: Reject button with a reason box
 // Story A8 - Publish Approved Changes, task #32: Publish button
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -40,13 +41,15 @@ function formatPrice(price) {
 }
 
 // Saves the fare status using the backend from task #28.
-async function saveStatus(fareId, status) {
+// A rejected fare also sends the admin's reason (Reject Fare Change story).
+async function saveStatus(fareId, status, reason) {
+  const body = status === 'rejected' ? { status, reason } : { status }
   const response = await fetch(
     `${CHANGES_URL}/${encodeURIComponent(fareId)}/status`,
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify(body),
     }
   )
 
@@ -61,6 +64,11 @@ export default function ReviewUpdates({ onBackToImport }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [statuses, setStatuses] = useState({})
+  // Reasons for rejected fares, by fare id.
+  const [reasons, setReasons] = useState({})
+  // The fare whose reason box is open, and what the admin has typed.
+  const [rejectingId, setRejectingId] = useState(null)
+  const [reasonText, setReasonText] = useState('')
   const [saveError, setSaveError] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [savingIds, setSavingIds] = useState({})
@@ -86,10 +94,16 @@ export default function ReviewUpdates({ onBackToImport }) {
         const nextStatuses = Object.fromEntries(
           list.map((change) => [change.fare_id, change.status || 'waiting'])
         )
+        const nextReasons = Object.fromEntries(
+          list
+            .filter((change) => change.reason)
+            .map((change) => [change.fare_id, change.reason])
+        )
 
         setChanges(list)
         setPendingImport({ agencyId, agencyName, uploadedAt, fareSnapshotComplete, scheduleImportId })
         setStatuses(nextStatuses)
+        setReasons(nextReasons)
         setError('')
       })
       .catch(() => {
@@ -106,12 +120,13 @@ export default function ReviewUpdates({ onBackToImport }) {
     loadChanges()
   }, [loadChanges])
 
-  // Approve or undo a fare.
+  // Approve, reject or undo a fare.
   // Display confirmation only when the backend saves successfully.
-  async function changeStatus(fareId, newStatus) {
+  async function changeStatus(fareId, newStatus, reason = '') {
     if (savingIds[fareId] || publishInFlight.current) return
 
     const oldStatus = statuses[fareId]
+    const oldReason = reasons[fareId]
 
     setSaveError('')
     setConfirmation('')
@@ -125,12 +140,20 @@ export default function ReviewUpdates({ onBackToImport }) {
       ...current,
       [fareId]: newStatus,
     }))
+    setReasons((current) => ({
+      ...current,
+      [fareId]: newStatus === 'rejected' ? reason : undefined,
+    }))
 
     try {
-      await saveStatus(fareId, newStatus)
+      await saveStatus(fareId, newStatus, reason)
 
       if (newStatus === 'approved') {
         setConfirmation('Fare approved')
+      } else if (newStatus === 'rejected') {
+        setConfirmation('Fare rejected')
+      } else if (oldStatus === 'rejected') {
+        setConfirmation('Rejection undone')
       } else {
         setConfirmation('Approval undone')
       }
@@ -140,6 +163,10 @@ export default function ReviewUpdates({ onBackToImport }) {
         ...current,
         [fareId]: oldStatus,
       }))
+      setReasons((current) => ({
+        ...current,
+        [fareId]: oldReason,
+      }))
 
       setSaveError('Could not save the change. Try again.')
     } finally {
@@ -148,6 +175,29 @@ export default function ReviewUpdates({ onBackToImport }) {
         [fareId]: false,
       }))
     }
+  }
+
+  // Reject button: open the reason box for one fare.
+  function openRejectBox(fareId) {
+    setRejectingId(fareId)
+    setReasonText('')
+    setSaveError('')
+    setConfirmation('')
+  }
+
+  function closeRejectBox() {
+    setRejectingId(null)
+    setReasonText('')
+  }
+
+  // Save the rejection with the typed reason.
+  async function confirmReject(fareId) {
+    const reason = reasonText.trim()
+    // An empty reason is not saved. (The "Enter a reason for rejecting" message is a separate task.)
+    if (!reason) return
+
+    closeRejectBox()
+    await changeStatus(fareId, 'rejected', reason)
   }
 
   const approvedCount = changes.filter(
@@ -270,6 +320,10 @@ export default function ReviewUpdates({ onBackToImport }) {
                 {changes.map((change) => {
                   const approved =
                     statuses[change.fare_id] === 'approved'
+                  const rejected =
+                    statuses[change.fare_id] === 'rejected'
+                  const reasonOpen = rejectingId === change.fare_id
+                  const reasonInputId = `reject-reason-${change.fare_id}`
 
                   const saving = !!savingIds[change.fare_id]
 
@@ -291,16 +345,23 @@ export default function ReviewUpdates({ onBackToImport }) {
 
                       <td
                         className={
-                          approved ? 'status approved' : 'status'
+                          approved
+                            ? 'status approved'
+                            : rejected
+                              ? 'status rejected'
+                              : 'status'
                         }
                       >
-                        {approved
-                          ? 'Approved'
-                          : 'Waiting for review'}
+                        {approved && 'Approved'}
+                        {rejected &&
+                          (reasons[change.fare_id]
+                            ? `Rejected - reason: ${reasons[change.fare_id]}`
+                            : 'Rejected')}
+                        {!approved && !rejected && 'Waiting for review'}
                       </td>
 
                       <td>
-                        {approved ? (
+                        {approved || rejected ? (
                           <button
                             type="button"
                             disabled={saving || publishing}
@@ -313,19 +374,58 @@ export default function ReviewUpdates({ onBackToImport }) {
                           >
                             {saving ? 'Saving...' : 'Undo'}
                           </button>
+                        ) : reasonOpen ? (
+                          <div className="reject-box">
+                            <label htmlFor={reasonInputId}>
+                              Reason for rejecting
+                            </label>
+                            <input
+                              id={reasonInputId}
+                              type="text"
+                              value={reasonText}
+                              placeholder="e.g. typo in file"
+                              onChange={(event) =>
+                                setReasonText(event.target.value)
+                              }
+                            />
+                            <div className="reject-box-buttons">
+                              <button
+                                type="button"
+                                disabled={saving || publishing}
+                                onClick={() => confirmReject(change.fare_id)}
+                              >
+                                Confirm reject
+                              </button>
+                              <button
+                                type="button"
+                                onClick={closeRejectBox}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
                         ) : (
-                          <button
-                            type="button"
-                            disabled={saving || publishing}
-                            onClick={() =>
-                              changeStatus(
-                                change.fare_id,
-                                'approved'
-                              )
-                            }
-                          >
-                            {saving ? 'Saving...' : 'Approve'}
-                          </button>
+                          <div className="action-buttons">
+                            <button
+                              type="button"
+                              disabled={saving || publishing}
+                              onClick={() =>
+                                changeStatus(
+                                  change.fare_id,
+                                  'approved'
+                                )
+                              }
+                            >
+                              {saving ? 'Saving...' : 'Approve'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={saving || publishing}
+                              onClick={() => openRejectBox(change.fare_id)}
+                            >
+                              Reject
+                            </button>
+                          </div>
                         )}
                       </td>
                     </tr>
