@@ -621,3 +621,107 @@ describe('Cheapest Route Marked', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Route 1' })).toBeInTheDocument();
   });
 });
+
+describe('Sort by Fewest Transfers (#185)', () => {
+  // Fare, travel time and transfer count produce three different orders.
+  const direct = route({
+    agency_1: 'gotransit', route_1: 'LE', depart_1: '08:03:00', arrive_1: '09:01:00',
+    start_stop_name: 'Old Cummer GO', end_stop_name: 'Union Station GO',
+    total_fare: 5.45, travel_time_minutes: 58,
+  });
+  const oneTransfer = route({
+    route_1: '939', arrive_1: '08:30:00',
+    agency_2: 'ttc', route_2: '1', depart_2: '08:35:00', arrive_2: '08:54:00',
+    transfer_stop: 'Finch Station', total_fare: 3.30, travel_time_minutes: 49,
+  });
+  const twoTransfers = route({
+    route_1: '85', arrive_1: '08:12:00',
+    agency_mid: 'gotransit', route_mid: 'LE', depart_mid: '08:17:00', arrive_mid: '08:33:00',
+    agency_2: 'ttc', route_2: '1', depart_2: '08:38:00', arrive_2: '08:44:00',
+    transfer_stop: 'Agincourt GO -> Union Station', total_fare: 4.40, travel_time_minutes: 39,
+  });
+
+  const displayedOrder = () => screen.getAllByRole('article').map((card) =>
+    within(card).getByRole('heading', { level: 3 }).textContent
+  );
+
+  function sortMenu() {
+    return screen.getByRole('combobox', { name: 'Sort by:' });
+  }
+
+  function chooseFewestTransfers() {
+    const menu = sortMenu();
+    const option = within(menu).getByRole('option', { name: 'Fewest transfers' });
+    fireEvent.change(menu, { target: { value: option.value } });
+    expect(menu).toHaveDisplayValue('Fewest transfers');
+  }
+
+  it('offers Fewest transfers in the sorting dropdown', () => {
+    render(<RouteResults routes={[direct]} />);
+
+    expect(within(sortMenu()).getByRole('option', { name: 'Fewest transfers' })).toBeEnabled();
+  });
+
+  it('shows the transfer count on each card from its route legs', () => {
+    render(<RouteResults routes={[twoTransfers, direct, oneTransfer]} />);
+
+    const labels = {
+      LE: 'Direct',
+      '939 then 1': '1 transfer',
+      '85 then 1': '2 transfers',
+    };
+    const cards = screen.getAllByRole('article');
+    expect(cards).toHaveLength(3);
+    for (const card of cards) {
+      const cardQueries = within(card);
+      const title = cardQueries.getByRole('heading', { level: 3 }).textContent;
+      expect(cardQueries.getByText(labels[title], { exact: true })).toBeInTheDocument();
+    }
+  });
+
+  it('puts the more expensive direct route first, then one and two transfers', () => {
+    render(<RouteResults routes={[twoTransfers, direct, oneTransfer]} />);
+
+    expect(displayedOrder()).toEqual(['939 then 1', '85 then 1', 'LE']);
+    chooseFewestTransfers();
+
+    expect(displayedOrder()).toEqual(['LE', '939 then 1', '85 then 1']);
+  });
+
+  it('orders equal transfer counts by fare, from zero to missing', () => {
+    // The fastest route is missing a fare and the slowest is free.
+    const routes = [
+      { ...oneTransfer, total_fare: null },
+      { ...oneTransfer, route_1: '39', arrive_2: '09:00:00', total_fare: 4.25, travel_time_minutes: 55 },
+      { ...oneTransfer, route_1: '199', arrive_2: '09:10:00', total_fare: 2.50, travel_time_minutes: 65 },
+      { ...oneTransfer, route_1: '53', arrive_2: '09:20:00', total_fare: 0, travel_time_minutes: 75 },
+    ];
+    render(<RouteResults routes={routes} />);
+    chooseFewestTransfers();
+
+    expect(displayedOrder()).toEqual(['53 then 1', '199 then 1', '39 then 1', '939 then 1']);
+  });
+
+  it('restores Shortest time and Lowest fare order when switching away from Fewest transfers', () => {
+    render(<RouteResults routes={[twoTransfers, direct, oneTransfer]} />);
+    chooseFewestTransfers();
+
+    fireEvent.change(sortMenu(), { target: { value: 'shortest-time' } });
+    expect(sortMenu()).toHaveDisplayValue('Shortest time');
+    expect(displayedOrder()).toEqual(['85 then 1', '939 then 1', 'LE']);
+
+    chooseFewestTransfers();
+    fireEvent.change(sortMenu(), { target: { value: 'lowest-fare' } });
+    expect(sortMenu()).toHaveDisplayValue('Lowest fare');
+    expect(displayedOrder()).toEqual(['939 then 1', '85 then 1', 'LE']);
+  });
+
+  it('leaves the input routes array in its original order', () => {
+    const routes = Object.freeze([twoTransfers, direct, oneTransfer]);
+    render(<RouteResults routes={routes} />);
+
+    chooseFewestTransfers();
+
+    expect(routes).toEqual([twoTransfers, direct, oneTransfer]);
+  });
+});
