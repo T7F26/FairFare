@@ -23,7 +23,7 @@ export default function TripSearch({ isGuest = false }) {
   const [startingPoint, setStartingPoint] = useState(null)
   // The chosen destination is kept here for the "To" field (#63).
   const [destinationPoint, setDestinationPoint] = useState(null)
-  const [departureTime, setDepartureTime] = useState('08:00')
+  const [departureTime, setDepartureTime] = useState('')
   const [riderCategories, setRiderCategories] = useState([ADULT_WITHOUT_CATEGORY_ID])
   const [selectedCategoryId, setSelectedCategoryId] = useState('')
   const [error, setError] = useState('')
@@ -89,7 +89,7 @@ export default function TripSearch({ isGuest = false }) {
     }
     setIsSearching(true)
     try {
-      const today = new Date().toLocaleDateString('en-CA')
+      const selectedDepartureTime = departureTime.length === 5 ? departureTime + ':00' : departureTime
       const parsedCategoryId = Number(selectedCategoryId)
       const response = await fetch(`${API_URL}/api/search/routes`, {
         method: 'POST',
@@ -99,8 +99,7 @@ export default function TripSearch({ isGuest = false }) {
           start_lon: startingPoint.lon,
           end_lat: destinationPoint.lat,
           end_lon: destinationPoint.lon,
-          departure_time: departureTime + ':00',
-          travel_date: today,
+          ...(selectedDepartureTime ? { departure_time: selectedDepartureTime } : {}),
           // Guests always pay as PRESTO tap; riders use the method saved on their Rider Profile.
           payment_method: isGuest ? 'presto' : getSavedPaymentMethod(),
           ...(Number.isInteger(parsedCategoryId) && parsedCategoryId > 0
@@ -126,7 +125,8 @@ export default function TripSearch({ isGuest = false }) {
     <div className="trip-search">
       <h2>Find your trip</h2>
 
-      <form onSubmit={handleSearch}>
+      {/* A partially cleared time input can have an empty value and fail native validation. */}
+      <form onSubmit={handleSearch} noValidate>
         <StartingPointInput
           invalid={invalidField === 'from'}
           onLocationSelect={(place) => {
@@ -150,11 +150,15 @@ export default function TripSearch({ isGuest = false }) {
         <label className="time-input-label">
           Departure Time
           <input
+            aria-describedby="departure-time-hint"
             type="time"
             value={departureTime}
             onChange={(e) => setDepartureTime(e.target.value)}
           />
         </label>
+        <small id="departure-time-hint" className="departure-time-hint">
+          {departureTime ? 'Clear the time to leave now.' : 'Now'}
+        </small>
         <label className="rider-category-label" htmlFor="rider-category">
           Rider category
           <select
