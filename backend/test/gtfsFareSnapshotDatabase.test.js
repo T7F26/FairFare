@@ -226,6 +226,20 @@ test("GTFS fare safety from uploaded ZIP through direct SQL publication", databa
       await request(app).patch(changesPath + "/" + id + "/status").send({ status: "approved" }).expect(200);
     }
     assert.deepEqual(await published(), before);
+
+    // The old approval cannot resolve the fourth change in this import.
+    const blocked = await request(app).post(changesPath + "/publish").expect(400);
+    assert.equal(blocked.body.code, "NO_APPROVED_CHANGES");
+    await directPublishMustFail("miway");
+    assert.deepEqual(await published(), before);
+    assert.deepEqual(await rows("SELECT fare_id FROM stage_fares ORDER BY fare_id"), [
+      { fare_id: "keep" }, { fare_id: "new" },
+    ]);
+    const rejected = await saveTestFareStatus("miway_stale", {
+      status: "rejected", reason: "Keep the existing fare",
+    }).expect(200);
+    assert.equal(rejected.body.allApproved, true);
+
     const result = await request(app).post(changesPath + "/publish").expect(200);
     assert.equal(result.body.published_count, 3);
     const after = await published();
@@ -442,4 +456,168 @@ test("schedule-only GTFS publication protects fares and makes refreshed service 
     await publish(importId).expect(200);
     assert.deepEqual(await snapshot(fareTables), beforeFares);
   });
+});
+
+async function stageFareRejectionFixture(t) {
+  const { db, applyScript } = await openIsolatedDatabase(t);
+  for (const file of ["agencies.sql", "initialsetup.sql", "fare_change_statuses.sql", ...importScripts]) {
+    await applyScript(file);
+  }
+
+  // A trusted fare producer has verified this snapshot; the ZIP importer remains schedule-only.
+  await db.query(`
+    INSERT INTO routes (route_id, agency_id, route_short_name, route_type)
+      VALUES ('miway_R0', 'miway', 'Existing route', 3);
+    INSERT INTO fares (fare_id, price, currency_type, payment_method, agency_id) VALUES
+      ('miway_apply', 3.00, 'CAD', 0, 'miway'), ('miway_price', 4.00, 'CAD', 0, 'miway'),
+      ('miway_remove', 5.00, 'CAD', 0, 'miway'), ('ttc_other', 6.00, 'CAD', 0, 'ttc');
+    INSERT INTO fare_rules (fare_id, route_id, origin_id)
+      SELECT fare_id, CASE WHEN agency_id = 'miway' THEN 'miway_R0' END, 'live-zone' FROM fares;
+    INSERT INTO pending_import (agency_id, fare_snapshot_complete) VALUES ('miway', true);
+    INSERT INTO stage_routes (route_id, route_short_name, route_type) VALUES ('R1', 'Staged route', '3');
+    INSERT INTO stage_fares (fare_id, price, currency_type, payment_method) VALUES
+      ('apply', '3.50', 'CAD', '0'), ('price', '9.50', 'CAD', '0'), ('new', '2.00', 'CAD', '0');
+    INSERT INTO stage_fare_rules (fare_id, route_id, origin_id) VALUES
+      ('price', 'R1', 'proposed-price-zone'), ('new', 'R1', 'proposed-new-zone');
+  `);
+
+  async function rows(sql) {
+    return (await db.query(sql)).rows;
+  }
+
+  async function published() {
+    return {
+      fares: await rows("SELECT * FROM fares ORDER BY fare_id"),
+      rules: await rows("SELECT * FROM fare_rules ORDER BY rule_id"),
+    };
+  }
+
+  return { db, rows, published };
+}
+
+function saveTestFareStatus(fareId, body) {
+  return request(app).patch(changesPath + "/" + fareId + "/status").send(body);
+}
+
+test("rejecting a fare requires a reason, persists it for that fare, and clears it on undo", databaseTestOptions, async (t) => {
+  const { rows, published } = await stageFareRejectionFixture(t);
+  const before = await published();
+
+  for (const payload of [{}, { reason: "" }, { reason: " \t\n " }]) {
+    const invalid = await saveTestFareStatus("miway_price", { status: "rejected", ...payload }).expect(400);
+    assert.equal(invalid.body.code, "REJECTION_REASON_REQUIRED");
+  }
+  assert.equal(appPool.connect.mock.callCount(), 0);
+  assert.deepEqual(await rows("SELECT * FROM fare_change_statuses"), []);
+  assert.deepEqual(await published(), before);
+
+  const rejection = await saveTestFareStatus("miway_price", {
+    status: "rejected", reason: "  Price was not verified  ",
+  }).expect(200);
+  assert.equal(rejection.body.reason, "Price was not verified");
+  assert.deepEqual(await rows("SELECT agency_id, fare_id, status, reason FROM fare_change_statuses"), [{
+    agency_id: "miway", fare_id: "miway_price", status: "rejected", reason: "Price was not verified",
+  }]);
+  const review = await request(app).get(changesPath).expect(200);
+  assert.deepEqual(review.body.changes.map(({ fare_id, status, reason }) => [fare_id, status, reason]), [
+    ["miway_apply", "waiting", undefined],
+    ["miway_new", "waiting", undefined],
+    ["miway_price", "rejected", "Price was not verified"],
+    ["miway_remove", "waiting", undefined],
+  ]);
+
+  await saveTestFareStatus("miway_price", { status: "waiting" }).expect(200);
+  assert.deepEqual(await rows("SELECT fare_id, status, reason FROM fare_change_statuses"), [
+    { fare_id: "miway_price", status: "waiting", reason: null },
+  ]);
+  const afterUndo = await request(app).get(changesPath).expect(200);
+  const reverted = afterUndo.body.changes.find(({ fare_id }) => fare_id === "miway_price");
+  assert.equal(reverted.status, "waiting");
+  assert.equal(Object.hasOwn(reverted, "reason"), false);
+  assert.deepEqual(await published(), before);
+});
+
+test("publishing a mixed review changes only the approved fare and preserves rejected fares and rules", databaseTestOptions, async (t) => {
+  const { rows, published } = await stageFareRejectionFixture(t);
+  const before = await published();
+
+  await saveTestFareStatus("miway_apply", { status: "approved" }).expect(200);
+  for (const fareId of ["miway_price", "miway_remove", "miway_new"]) {
+    await saveTestFareStatus(fareId, { status: "rejected", reason: "Keep published fares" }).expect(200);
+  }
+  assert.deepEqual(await published(), before);
+
+  const result = await request(app).post(changesPath + "/publish").expect(200);
+  assert.equal(result.body.published_count, 1);
+  const after = await published();
+  assert.deepEqual(after.fares, before.fares.map((fare) =>
+    fare.fare_id === "miway_apply" ? { ...fare, price: "3.50" } : fare
+  ));
+  assert.deepEqual(after.rules, before.rules);
+  assert.deepEqual(await rows("SELECT * FROM pending_import"), []);
+});
+
+test("all-rejected publication clears the pending fare review and reports zero published fares", databaseTestOptions, async (t) => {
+  const { rows, published } = await stageFareRejectionFixture(t);
+  const before = await published();
+
+  for (const fareId of ["miway_apply", "miway_price", "miway_remove", "miway_new"]) {
+    await saveTestFareStatus(fareId, { status: "rejected", reason: "No fare changes approved" }).expect(200);
+  }
+
+  const result = await request(app).post(changesPath + "/publish").expect(200);
+  assert.equal(result.body.published_count, 0);
+  assert.deepEqual(await published(), before);
+  for (const table of ["pending_import", "stage_fares", "stage_fare_rules", "fare_change_statuses"]) {
+    assert.deepEqual(await rows("SELECT * FROM " + table), [], table + " should be empty");
+  }
+  const repeat = await request(app).post(changesPath + "/publish").expect(404);
+  assert.equal(repeat.body.code, "NO_PENDING_IMPORT");
+});
+
+test("a late publication failure rolls back fare and schedule changes, leaving the review retryable", databaseTestOptions, async (t) => {
+  const { db, rows, published } = await stageFareRejectionFixture(t);
+  for (const fareId of ["miway_apply", "miway_remove"]) {
+    await saveTestFareStatus(fareId, { status: "approved" }).expect(200);
+  }
+  for (const fareId of ["miway_price", "miway_new"]) {
+    await saveTestFareStatus(fareId, { status: "rejected", reason: "Keep the current fare" }).expect(200);
+  }
+
+  const before = await published();
+  const snapshotQueries = [
+    "SELECT * FROM pending_import",
+    "SELECT * FROM stage_fares ORDER BY fare_id",
+    "SELECT * FROM stage_fare_rules ORDER BY fare_id",
+    "SELECT * FROM fare_change_statuses ORDER BY fare_id",
+    "SELECT * FROM stage_routes ORDER BY route_id",
+    "SELECT * FROM routes ORDER BY route_id",
+  ];
+  const pendingBefore = await Promise.all(snapshotQueries.map(rows));
+
+  // Fail after the fare writes and stage cleanup to verify the whole publication is atomic.
+  await db.query(`
+    CREATE FUNCTION fail_fare_publication() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      RAISE EXCEPTION 'Fixture failure during pending import cleanup';
+    END;
+    $$;
+    CREATE TRIGGER fail_fare_publication BEFORE DELETE ON pending_import
+      FOR EACH ROW EXECUTE FUNCTION fail_fare_publication();
+  `);
+  const failure = await request(app).post(changesPath + "/publish").expect(500);
+  assert.equal(failure.body.code, "FARE_PUBLISH_FAILED");
+  assert.deepEqual(await published(), before);
+  assert.deepEqual(await Promise.all(snapshotQueries.map(rows)), pendingBefore);
+
+  await db.query("DROP TRIGGER fail_fare_publication ON pending_import");
+  const retry = await request(app).post(changesPath + "/publish").expect(200);
+  assert.equal(retry.body.published_count, 2);
+  const after = await published();
+  assert.deepEqual(after.fares, before.fares.flatMap((fare) => {
+    if (fare.fare_id === "miway_remove") return [];
+    return fare.fare_id === "miway_apply" ? [{ ...fare, price: "3.50" }] : [fare];
+  }));
+  assert.deepEqual(after.rules, before.rules.filter(({ fare_id }) => fare_id !== "miway_remove"));
+  assert.deepEqual(await rows("SELECT * FROM pending_import"), []);
 });

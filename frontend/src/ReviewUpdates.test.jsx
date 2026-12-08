@@ -56,6 +56,24 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+describe('Reject Fare Change persistence (Issue #252)', () => {
+  it('loads a saved rejection and its reason without saving it again', async () => {
+    await renderFareChanges([
+      { ...adultFare, status: 'rejected', reason: 'Incorrect fare amount' },
+      youthFare,
+    ])
+
+    const rejectedRow = within(screen.getByRole('cell', { name: adultFare.fare_id, exact: true }).closest('tr'))
+    expect(rejectedRow.getByRole('cell', { name: /rejected.*reason:\s*incorrect fare amount/i })).toBeInTheDocument()
+    expect(rejectedRow.getByRole('button', { name: 'Undo' })).toBeEnabled()
+
+    const waitingRow = within(screen.getByRole('cell', { name: youthFare.fare_id, exact: true }).closest('tr'))
+    expect(waitingRow.getByRole('cell', { name: 'Waiting for review' })).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(new Request(...fetchMock.mock.calls[0]).method).toBe('GET')
+  })
+})
+
 describe('Review Updates before approval', () => {
   it('loads multiple pending changes with a single read-only request', async () => {
     fetchMock.mockResolvedValueOnce(fareChangesResponse([
