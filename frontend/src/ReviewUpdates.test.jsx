@@ -4,7 +4,11 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@testing-library/jest-dom/vitest'
 import App from './App.jsx'
-import ReviewUpdates from './ReviewUpdates.jsx'
+import ReviewUpdates, {
+  MISSING_REJECT_REASON_MESSAGE,
+  formatRejectResultMessage,
+  validateRejectReason,
+} from './ReviewUpdates.jsx'
 
 const fetchMock = vi.fn()
 const adultFare = {
@@ -45,6 +49,15 @@ async function renderFareChanges(changes) {
   fetchMock.mockResolvedValueOnce(fareChangesResponse(changes))
   render(<ReviewUpdates />)
   await screen.findByRole('table')
+}
+
+function expectSummary(text) {
+  const summary = screen.getByText((_content, element) =>
+    element?.tagName === 'P' &&
+    element.classList.contains('summary') &&
+    element.textContent?.replace(/\s+/g, ' ').trim() === text
+  )
+  expect(summary).toBeInTheDocument()
 }
 
 beforeEach(() => {
@@ -329,7 +342,7 @@ describe('Approve Fare Change (Issue #30)', () => {
     mockSavedStatus(adultFare, 'approved', false)
     const adultRow = fareRow(adultFare.fare_id)
     const youthRow = fareRow(youthFare.fare_id)
-    expect(screen.getByText('0 of 2 changes approved')).toBeInTheDocument()
+    expectSummary('0 approved, 0 rejected of 2 changes')
 
     await user.click(adultRow.getByRole('button', { name: 'Approve' }))
 
@@ -338,7 +351,7 @@ describe('Approve Fare Change (Issue #30)', () => {
     expect(adultRow.getByRole('cell', { name: 'Approved' })).toBeInTheDocument()
     expect(youthRow.getByRole('cell', { name: 'Waiting for review' })).toBeInTheDocument()
     expect(youthRow.getByRole('button', { name: 'Approve' })).toBeEnabled()
-    expect(screen.getByText('1 of 2 changes approved')).toBeInTheDocument()
+    expectSummary('1 approved, 0 rejected of 2 changes')
   })
 
   it('rolls back the optimistic approval and shows an error when saving fails', async () => {
@@ -362,7 +375,7 @@ describe('Approve Fare Change (Issue #30)', () => {
     expect(row.getByRole('cell', { name: 'Waiting for review' })).toBeInTheDocument()
     expect(row.getByRole('button', { name: 'Approve' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Publish approved changes' })).toBeEnabled()
-    expect(screen.getByText('0 of 1 changes approved')).toBeInTheDocument()
+    expectSummary('0 approved, 0 rejected of 1 changes')
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 })
@@ -370,6 +383,7 @@ describe('Approve Fare Change (Issue #30)', () => {
 describe('Publish approved changes (Issue #34)', () => {
   const approvedAdultFare = { ...adultFare, status: 'approved' }
   const approvedYouthFare = { ...youthFare, status: 'approved' }
+  const rejectedYouthFare = { ...youthFare, status: 'rejected', reason: 'Incorrect fare tier' }
   const publishButtonName = 'Publish approved changes'
   const noApprovedWarning = 'Approve at least one change first'
   const publishError = 'Could not publish fare changes. Try again.'
@@ -377,8 +391,8 @@ describe('Publish approved changes (Issue #34)', () => {
   it.each([
     [[approvedAdultFare], 1, '1 change published'],
     [[approvedAdultFare, approvedYouthFare], 2, '2 changes published'],
-    // A mixed list can be published, and only the server confirms the final count.
-    [[approvedAdultFare, youthFare], 7, '7 changes published'],
+    // Resolved list (approved + rejected) can be published, and only approved fares update prices.
+    [[approvedAdultFare, rejectedYouthFare], 1, '1 change published'],
   ])('posts approved changes and shows the server count %#', async (changes, count, message) => {
     const user = userEvent.setup()
     await renderFareChanges(changes)
@@ -399,9 +413,9 @@ describe('Publish approved changes (Issue #34)', () => {
     expect(refresh.url).toBe(initial.url)
   })
 
-  it('warns when no fares are approved without making a publish request', async () => {
+  it('warns when changes are still unresolved without making a publish request', async () => {
     const user = userEvent.setup()
-    await renderFareChanges([adultFare, youthFare])
+    await renderFareChanges([approvedAdultFare, youthFare])
 
     await user.click(screen.getByRole('button', { name: publishButtonName }))
 
@@ -411,7 +425,7 @@ describe('Publish approved changes (Issue #34)', () => {
   })
 
   it.each([
-    ['the server finds no approved fares', () => Response.json({ code: 'NO_APPROVED_CHANGES' }, { status: 400 }), noApprovedWarning],
+    ['the server finds unresolved fares', () => Response.json({ code: 'NO_APPROVED_CHANGES' }, { status: 400 }), noApprovedWarning],
     ['an HTTP error occurs', () => Response.json({ code: 'FARE_PUBLISH_FAILED' }, { status: 500 }), publishError],
     ['the network request fails', () => Promise.reject(new TypeError('Network unavailable')), publishError],
   ])('shows an alert when %s', async (_case, respond, message) => {
@@ -447,7 +461,7 @@ describe('Publish approved changes (Issue #34)', () => {
 
   it('prevents repeat clicks and status changes while publishing and refreshing', async () => {
     const user = userEvent.setup()
-    await renderFareChanges([approvedAdultFare, youthFare])
+    await renderFareChanges([approvedAdultFare, rejectedYouthFare])
     const publish = Promise.withResolvers()
     const refresh = Promise.withResolvers()
     fetchMock.mockReturnValueOnce(publish.promise).mockReturnValueOnce(refresh.promise)
@@ -456,8 +470,7 @@ describe('Publish approved changes (Issue #34)', () => {
 
     const publishingButton = screen.getByRole('button', { name: 'Publishing…' })
     expect(publishingButton).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    expect(screen.getAllByRole('button', { name: 'Undo' })[0]).toBeDisabled()
     expect(fetchMock).toHaveBeenCalledTimes(2)
 
     publish.resolve(Response.json({ published_count: 1 }))
@@ -528,5 +541,88 @@ describe('Publish approved changes (Issue #34)', () => {
     expect(screen.getByText('No pending import to review.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('1 change published')
+  })
+})
+
+describe('Reject Fare Change messages and flow (Issue #250 / #251)', () => {
+  function fareRow(fareId) {
+    return within(screen.getByRole('cell', { name: fareId, exact: true }).closest('tr'))
+  }
+
+  it.each([null, '', '   ', '\t\n'])('rejects blank reason (%j) with missing-reason message', (reason) => {
+    expect(validateRejectReason(reason)).toEqual({
+      valid: false,
+      message: MISSING_REJECT_REASON_MESSAGE,
+    })
+  })
+
+  it('accepts non-empty rejection reason', () => {
+    expect(validateRejectReason('Incorrect rider fare')).toEqual({
+      valid: true,
+      message: '',
+    })
+  })
+
+  it('formats success and error feedback with matching roles', () => {
+    expect(formatRejectResultMessage(true)).toEqual({
+      type: 'status',
+      text: 'Fare rejected',
+    })
+    expect(formatRejectResultMessage(false)).toEqual({
+      type: 'alert',
+      text: 'Could not reject the change. Try again.',
+    })
+  })
+
+  it('renders alert when rejecting with a blank reason', async () => {
+    const user = userEvent.setup()
+    await renderFareChanges([adultFare])
+    const row = fareRow(adultFare.fare_id)
+
+    await user.click(row.getByRole('button', { name: 'Reject' }))
+    await user.click(row.getByRole('button', { name: 'Confirm reject' }))
+
+    expect(row.getByRole('alert')).toHaveTextContent(MISSING_REJECT_REASON_MESSAGE)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves rejection with reason and clears reason when undone', async () => {
+    const user = userEvent.setup()
+    await renderFareChanges([adultFare, youthFare])
+    fetchMock.mockResolvedValueOnce(Response.json({
+      fare_id: adultFare.fare_id,
+      agency_id: adultFare.agency_id,
+      status: 'rejected',
+      reason: 'Incorrect fare amount',
+      allApproved: false,
+    }))
+
+    const adultRow = fareRow(adultFare.fare_id)
+    await user.click(adultRow.getByRole('button', { name: 'Reject' }))
+    await user.type(adultRow.getByLabelText('Rejection reason'), 'Incorrect fare amount')
+    await user.click(adultRow.getByRole('button', { name: 'Confirm reject' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Fare rejected')
+    expect(adultRow.getByText('Rejected')).toBeInTheDocument()
+    expect(adultRow.getByText('Reason: Incorrect fare amount')).toBeInTheDocument()
+    expectSummary('0 approved, 1 rejected of 2 changes')
+
+    const patchRequest = new Request(...fetchMock.mock.calls[1])
+    expect(await patchRequest.json()).toEqual({
+      status: 'rejected',
+      reason: 'Incorrect fare amount',
+    })
+
+    fetchMock.mockResolvedValueOnce(Response.json({
+      fare_id: adultFare.fare_id,
+      agency_id: adultFare.agency_id,
+      status: 'waiting',
+      allApproved: false,
+    }))
+    await user.click(adultRow.getByRole('button', { name: 'Undo' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Approval undone')
+    expect(adultRow.queryByText(/Reason:/)).not.toBeInTheDocument()
+    expectSummary('0 approved, 0 rejected of 2 changes')
   })
 })

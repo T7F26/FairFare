@@ -1,4 +1,5 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import '@testing-library/jest-dom/vitest'
 import FareTests from './FareTests.jsx'
@@ -50,18 +51,26 @@ const PAYMENT = /payment/i
 const OFFICIAL_FARE = /official fare/i
 const SAVE = /^(save|add test trip)$/i
 
-async function chooseStop(label, typed, stopName) {
-  fireEvent.change(screen.getByLabelText(label), { target: { value: typed } })
-  fireEvent.click(await screen.findByText(new RegExp(stopName)))
+async function chooseStop(user, label, typed, stopName) {
+  const input = screen.getByLabelText(label)
+  await user.clear(input)
+  await user.type(input, typed)
+  await user.click(await screen.findByText(new RegExp(stopName)))
 }
 
-async function fillTrip(officialFare) {
+async function fillTrip(user, officialFare) {
   render(<FareTests />)
   await waitFor(() => expect(screen.getByLabelText(CATEGORY)).toHaveValue('1'))
-  await chooseStop(START, 'Scar', 'Scarborough Town Centre')
-  await chooseStop(DESTINATION, 'Union', 'Union Station')
-  fireEvent.change(screen.getByLabelText(OFFICIAL_FARE), { target: { value: officialFare } })
-  fireEvent.click(screen.getByRole('button', { name: SAVE }))
+  await chooseStop(user, START, 'Scar', 'Scarborough Town Centre')
+  await chooseStop(user, DESTINATION, 'Union', 'Union Station')
+
+  const fareInput = screen.getByLabelText(OFFICIAL_FARE)
+  await user.clear(fareInput)
+  if (officialFare !== '') {
+    await user.type(fareInput, officialFare)
+  }
+
+  await user.click(screen.getByRole('button', { name: SAVE }))
 }
 
 const postCalls = () =>
@@ -69,10 +78,11 @@ const postCalls = () =>
 
 describe('Enter Test Trip - unit tests (#112)', () => {
   it('saves a complete test trip', async () => {
-    await fillTrip('3.30')
+    const user = userEvent.setup()
+    await fillTrip(user, '3.30')
 
     expect(await screen.findByText('Test trip saved.')).toBeInTheDocument()
-    expect(postCalls()).toHaveLength(1)
+    await waitFor(() => expect(postCalls()).toHaveLength(1))
     expect(JSON.parse(postCalls()[0][1].body)).toEqual({
       origin_stop_id: 'STC',
       destination_stop_id: 'UN',
@@ -83,7 +93,8 @@ describe('Enter Test Trip - unit tests (#112)', () => {
   })
 
   it('shows "Enter the official fare" when the official fare is empty', async () => {
-    await fillTrip('')
+    const user = userEvent.setup()
+    await fillTrip(user, '')
 
     expect(await screen.findByText('Enter the official fare')).toBeInTheDocument()
     expect(screen.getByLabelText(OFFICIAL_FARE)).toHaveAttribute('aria-invalid', 'true')
@@ -91,7 +102,8 @@ describe('Enter Test Trip - unit tests (#112)', () => {
   })
 
   it('shows "Enter a fare in dollars and cents" when the official fare has letters', async () => {
-    await fillTrip('abc')
+    const user = userEvent.setup()
+    await fillTrip(user, 'abc')
 
     expect(await screen.findByText('Enter a fare in dollars and cents')).toBeInTheDocument()
     expect(postCalls()).toHaveLength(0)
