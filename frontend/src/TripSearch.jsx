@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react'
 import StartingPointInput from './StartingPointInput.jsx'
-import { getSavedCategoryId } from './riderProfile.js'
+import { getSavedCategoryId, getSavedPaymentMethod, DEFAULT_PAYMENT_METHOD } from './riderProfile.js'
 import RouteResults from './RouteResults.jsx'
 import RouteDetails from './RouteDetails.jsx'
 import FareBreakdown from './FareBreakdown.jsx'
@@ -101,6 +101,8 @@ export default function TripSearch({ isGuest = false }) {
           end_lon: destinationPoint.lon,
           departure_time: departureTime + ':00',
           travel_date: today,
+          // Guests always pay as PRESTO tap; riders use the method saved on their Rider Profile.
+          payment_method: isGuest ? DEFAULT_PAYMENT_METHOD : getSavedPaymentMethod(),
           ...(Number.isInteger(parsedCategoryId) && parsedCategoryId > 0
             ? { category_id: parsedCategoryId }
             : {}),
