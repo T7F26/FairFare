@@ -76,6 +76,7 @@ test("keeps the route details and only adds total_fare", async (t) => {
     travel_time_minutes: null,
     fare_breakdown: [{ agency_id: "ttc", amount: 3.30, type: "agency" }],
     total_fare: 3.3,
+    transfer_count: 0
   });
 });
 

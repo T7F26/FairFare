@@ -484,7 +484,8 @@ app.post("/api/search/routes", async (req, res) => {
       departure_time,
       travel_date,
       category_id,
-      payment_method
+      payment_method,
+      sort_by
     } = req.body;
 
     const parsedStartLat = Number(start_lat);
@@ -563,9 +564,16 @@ app.post("/api/search/routes", async (req, res) => {
         paymentMethod: payment_method
       })
     );
-
-    routesWithFares.sort(compareRoutesByLowestFare);
-
+    if(sort_by==='fewest-transfers'){
+      routesWithFares.sort((a,b)=>{
+        if(a.transfer_count !== b.transfer_count){
+          return a.transfer_count - b.transfer_count;
+        }
+        return compareRoutesByLowestFare(a,b);
+      });
+    }else{
+      routesWithFares.sort(compareRoutesByLowestFare);
+    }
     return res.status(200).json({
       routes: routesWithFares
     });
