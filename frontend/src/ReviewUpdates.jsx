@@ -2,12 +2,17 @@
 // Story A5 - See Changed Fares, task #22: table of changed fares for admins
 // Story A6 - Approve Fare Change, task #27: Approve and Undo buttons
 // Task #29: Confirmation message when a fare is approved
-// Story Reject Fare Change: Reject button with a reason box
 // Story A8 - Publish Approved Changes, task #32: Publish button
+// Issue #250 - Reject fare change with reason & publish when resolved
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import NoFareDataNotice from './NoFareDataNotice.jsx'
 import PublishFeedback from './PublishFeedback.jsx'
+import {
+  MISSING_REJECT_REASON_MESSAGE,
+  formatRejectResultMessage,
+  validateRejectReason,
+} from './reviewUpdatesHelpers.js'
 import './ReviewUpdates.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -40,22 +45,26 @@ function formatPrice(price) {
   return `$${Number(price).toFixed(2)}`
 }
 
-// Saves the fare status using the backend from task #28.
-// A rejected fare also sends the admin's reason (Reject Fare Change story).
-async function saveStatus(fareId, status, reason) {
-  const body = status === 'rejected' ? { status, reason } : { status }
+// Saves the fare status (and optional rejection reason) using the backend.
+async function saveStatus(fareId, status, reason = null) {
+  const payload = status === 'rejected' ? { status, reason } : { status }
   const response = await fetch(
     `${CHANGES_URL}/${encodeURIComponent(fareId)}/status`,
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify(payload),
     }
   )
 
   if (!response.ok) {
-    throw new Error('Saving the status failed')
+    const body = await response.json().catch(() => null)
+    const err = new Error(body?.message || 'Saving the status failed')
+    err.code = body?.code
+    throw err
   }
+
+  return response.json().catch(() => ({}))
 }
 
 export default function ReviewUpdates({ onBackToImport }) {
@@ -64,11 +73,10 @@ export default function ReviewUpdates({ onBackToImport }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [statuses, setStatuses] = useState({})
-  // Reasons for rejected fares, by fare id.
   const [reasons, setReasons] = useState({})
-  // The fare whose reason box is open, and what the admin has typed.
   const [rejectingId, setRejectingId] = useState(null)
-  const [reasonText, setReasonText] = useState('')
+  const [rejectDrafts, setRejectDrafts] = useState({})
+  const [rejectErrors, setRejectErrors] = useState({})
   const [saveError, setSaveError] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [savingIds, setSavingIds] = useState({})
@@ -86,7 +94,6 @@ export default function ReviewUpdates({ onBackToImport }) {
         return response.json()
       })
       .then((data) => {
-        // An older load must not restore fares after the publish refresh.
         if (loadVersion !== latestLoad.current) return
 
         const list = Array.isArray(data) ? data : data?.changes || []
@@ -96,7 +103,7 @@ export default function ReviewUpdates({ onBackToImport }) {
         )
         const nextReasons = Object.fromEntries(
           list
-            .filter((change) => change.reason)
+            .filter((change) => change.status === 'rejected' && change.reason)
             .map((change) => [change.fare_id, change.reason])
         )
 
@@ -104,6 +111,8 @@ export default function ReviewUpdates({ onBackToImport }) {
         setPendingImport({ agencyId, agencyName, uploadedAt, fareSnapshotComplete, scheduleImportId })
         setStatuses(nextStatuses)
         setReasons(nextReasons)
+        setRejectingId(null)
+        setRejectErrors({})
         setError('')
       })
       .catch(() => {
@@ -120,9 +129,77 @@ export default function ReviewUpdates({ onBackToImport }) {
     loadChanges()
   }, [loadChanges])
 
-  // Approve, reject or undo a fare.
-  // Display confirmation only when the backend saves successfully.
-  async function changeStatus(fareId, newStatus, reason = '') {
+  function openRejectForm(fareId) {
+    if (savingIds[fareId] || publishInFlight.current) return
+    setSaveError('')
+    setConfirmation('')
+    setRejectErrors((current) => ({ ...current, [fareId]: '' }))
+    setRejectDrafts((current) => ({
+      ...current,
+      [fareId]: current[fareId] ?? reasons[fareId] ?? '',
+    }))
+    setRejectingId(fareId)
+  }
+
+  function cancelRejectForm(fareId) {
+    setRejectErrors((current) => ({ ...current, [fareId]: '' }))
+    setRejectingId((current) => (current === fareId ? null : current))
+  }
+
+  async function submitRejection(fareId) {
+    if (savingIds[fareId] || publishInFlight.current) return
+
+    const draft = rejectDrafts[fareId] ?? ''
+    const check = validateRejectReason(draft)
+    if (!check.valid) {
+      setRejectErrors((current) => ({ ...current, [fareId]: check.message }))
+      return
+    }
+
+    const trimmedReason = draft.trim()
+    const oldStatus = statuses[fareId]
+    const oldReason = reasons[fareId]
+
+    setSaveError('')
+    setConfirmation('')
+    setRejectErrors((current) => ({ ...current, [fareId]: '' }))
+    setSavingIds((current) => ({ ...current, [fareId]: true }))
+    setStatuses((current) => ({ ...current, [fareId]: 'rejected' }))
+    setReasons((current) => ({ ...current, [fareId]: trimmedReason }))
+
+    try {
+      const saved = await saveStatus(fareId, 'rejected', trimmedReason)
+      setReasons((current) => ({
+        ...current,
+        [fareId]: saved?.reason ?? trimmedReason,
+      }))
+      setRejectingId((current) => (current === fareId ? null : current))
+      const msg = formatRejectResultMessage(true)
+      setConfirmation(msg.text)
+    } catch (err) {
+      setStatuses((current) => ({ ...current, [fareId]: oldStatus }))
+      setReasons((current) => {
+        const next = { ...current }
+        if (oldReason) next[fareId] = oldReason
+        else delete next[fareId]
+        return next
+      })
+      if (err?.code === 'REJECTION_REASON_REQUIRED') {
+        setRejectErrors((current) => ({
+          ...current,
+          [fareId]: err.message || MISSING_REJECT_REASON_MESSAGE,
+        }))
+      } else {
+        const msg = formatRejectResultMessage(false)
+        setSaveError(msg.text)
+      }
+    } finally {
+      setSavingIds((current) => ({ ...current, [fareId]: false }))
+    }
+  }
+
+  // Approve or undo a fare.
+  async function changeStatus(fareId, newStatus) {
     if (savingIds[fareId] || publishInFlight.current) return
 
     const oldStatus = statuses[fareId]
@@ -130,44 +207,33 @@ export default function ReviewUpdates({ onBackToImport }) {
 
     setSaveError('')
     setConfirmation('')
+    setRejectErrors((current) => ({ ...current, [fareId]: '' }))
     setSavingIds((current) => ({
       ...current,
       [fareId]: true,
     }))
-
-    // Update the status label immediately.
-    setStatuses((current) => ({
-      ...current,
-      [fareId]: newStatus,
-    }))
-    setReasons((current) => ({
-      ...current,
-      [fareId]: newStatus === 'rejected' ? reason : undefined,
-    }))
+    setStatuses((current) => ({ ...current, [fareId]: newStatus }))
+    if (newStatus === 'waiting') {
+      setReasons((current) => {
+        const next = { ...current }
+        delete next[fareId]
+        return next
+      })
+    }
 
     try {
-      await saveStatus(fareId, newStatus, reason)
+      await saveStatus(fareId, newStatus)
 
       if (newStatus === 'approved') {
         setConfirmation('Fare approved')
-      } else if (newStatus === 'rejected') {
-        setConfirmation('Fare rejected')
-      } else if (oldStatus === 'rejected') {
-        setConfirmation('Rejection undone')
       } else {
         setConfirmation('Approval undone')
       }
     } catch {
-      // Restore the old status if saving fails.
-      setStatuses((current) => ({
-        ...current,
-        [fareId]: oldStatus,
-      }))
-      setReasons((current) => ({
-        ...current,
-        [fareId]: oldReason,
-      }))
-
+      setStatuses((current) => ({ ...current, [fareId]: oldStatus }))
+      if (oldReason) {
+        setReasons((current) => ({ ...current, [fareId]: oldReason }))
+      }
       setSaveError('Could not save the change. Try again.')
     } finally {
       setSavingIds((current) => ({
@@ -177,32 +243,14 @@ export default function ReviewUpdates({ onBackToImport }) {
     }
   }
 
-  // Reject button: open the reason box for one fare.
-  function openRejectBox(fareId) {
-    setRejectingId(fareId)
-    setReasonText('')
-    setSaveError('')
-    setConfirmation('')
-  }
-
-  function closeRejectBox() {
-    setRejectingId(null)
-    setReasonText('')
-  }
-
-  // Save the rejection with the typed reason.
-  async function confirmReject(fareId) {
-    const reason = reasonText.trim()
-    // An empty reason is not saved. (The "Enter a reason for rejecting" message is a separate task.)
-    if (!reason) return
-
-    closeRejectBox()
-    await changeStatus(fareId, 'rejected', reason)
-  }
-
   const approvedCount = changes.filter(
     (change) => statuses[change.fare_id] === 'approved'
   ).length
+  const rejectedCount = changes.filter(
+    (change) => statuses[change.fare_id] === 'rejected'
+  ).length
+  const resolvedCount = approvedCount + rejectedCount
+  const allResolved = changes.length > 0 && resolvedCount === changes.length
   const savingStatus = Object.values(savingIds).some(Boolean)
   const agencyName = displayName(pendingImport?.agencyName)
   const noFareData = pendingImport?.agencyId != null && pendingImport.fareSnapshotComplete === false
@@ -214,7 +262,7 @@ export default function ReviewUpdates({ onBackToImport }) {
     if (publishInFlight.current || savingStatus || (!hasChanges && !canPublishSchedule)) return
 
     setConfirmation('')
-    if (!canPublishSchedule && approvedCount === 0) {
+    if (!canPublishSchedule && !allResolved) {
       setPublishFeedback({ outcome: 'no-approved' })
       return
     }
@@ -236,7 +284,6 @@ export default function ReviewUpdates({ onBackToImport }) {
       if (canPublishSchedule) {
         if (response.status === 404 || response.status === 409) {
           setPublishFeedback({ outcome: 'schedule-unavailable' })
-          // Refresh a stale screen before another submission is possible.
           await loadChanges()
         } else if (response.ok && data?.status === 'published') {
           setPublishFeedback({ outcome: 'schedule-published' })
@@ -254,8 +301,11 @@ export default function ReviewUpdates({ onBackToImport }) {
         return
       }
 
-      setPublishFeedback({ outcome: 'published', count: data?.published_count })
-      // The list may have changed even if the response lacks a valid count.
+      setPublishFeedback({
+        outcome: 'published',
+        count: data?.published_count ?? 0,
+        rejectedCount,
+      })
       await loadChanges()
     } catch {
       setPublishFeedback({ outcome: canPublishSchedule ? 'schedule-failed' : 'failed' })
@@ -299,7 +349,7 @@ export default function ReviewUpdates({ onBackToImport }) {
       {hasChanges && (
         <>
           <p className="summary">
-            {approvedCount} of {changes.length} changes approved
+            {approvedCount} approved, {rejectedCount} rejected of {changes.length} changes
           </p>
 
           <div className="fare-table">
@@ -318,13 +368,11 @@ export default function ReviewUpdates({ onBackToImport }) {
 
               <tbody>
                 {changes.map((change) => {
-                  const approved =
-                    statuses[change.fare_id] === 'approved'
-                  const rejected =
-                    statuses[change.fare_id] === 'rejected'
-                  const reasonOpen = rejectingId === change.fare_id
-                  const reasonInputId = `reject-reason-${change.fare_id}`
-
+                  const currentStatus = statuses[change.fare_id] || 'waiting'
+                  const approved = currentStatus === 'approved'
+                  const rejected = currentStatus === 'rejected'
+                  const reasonText = reasons[change.fare_id] || ''
+                  const isRejecting = rejectingId === change.fare_id
                   const saving = !!savingIds[change.fare_id]
 
                   return (
@@ -352,12 +400,16 @@ export default function ReviewUpdates({ onBackToImport }) {
                               : 'status'
                         }
                       >
-                        {approved && 'Approved'}
-                        {rejected &&
-                          (reasons[change.fare_id]
-                            ? `Rejected - reason: ${reasons[change.fare_id]}`
-                            : 'Rejected')}
-                        {!approved && !rejected && 'Waiting for review'}
+                        <div>
+                          {approved
+                            ? 'Approved'
+                            : rejected
+                              ? 'Rejected'
+                              : 'Waiting for review'}
+                        </div>
+                        {rejected && reasonText && (
+                          <div className="reject-reason">Reason: {reasonText}</div>
+                        )}
                       </td>
 
                       <td>
@@ -374,38 +426,8 @@ export default function ReviewUpdates({ onBackToImport }) {
                           >
                             {saving ? 'Saving...' : 'Undo'}
                           </button>
-                        ) : reasonOpen ? (
-                          <div className="reject-box">
-                            <label htmlFor={reasonInputId}>
-                              Reason for rejecting
-                            </label>
-                            <input
-                              id={reasonInputId}
-                              type="text"
-                              value={reasonText}
-                              placeholder="e.g. typo in file"
-                              onChange={(event) =>
-                                setReasonText(event.target.value)
-                              }
-                            />
-                            <div className="reject-box-buttons">
-                              <button
-                                type="button"
-                                disabled={saving || publishing}
-                                onClick={() => confirmReject(change.fare_id)}
-                              >
-                                Confirm reject
-                              </button>
-                              <button
-                                type="button"
-                                onClick={closeRejectBox}
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          </div>
                         ) : (
-                          <div className="action-buttons">
+                          <div className="row-actions">
                             <button
                               type="button"
                               disabled={saving || publishing}
@@ -421,10 +443,52 @@ export default function ReviewUpdates({ onBackToImport }) {
                             <button
                               type="button"
                               disabled={saving || publishing}
-                              onClick={() => openRejectBox(change.fare_id)}
+                              onClick={() => openRejectForm(change.fare_id)}
                             >
                               Reject
                             </button>
+                          </div>
+                        )}
+
+                        {isRejecting && (
+                          <div className="reject-form">
+                            <label htmlFor={`reject-reason-${change.fare_id}`}>
+                              Rejection reason
+                            </label>
+                            <input
+                              id={`reject-reason-${change.fare_id}`}
+                              type="text"
+                              value={rejectDrafts[change.fare_id] ?? ''}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                setRejectDrafts((current) => ({ ...current, [change.fare_id]: val }))
+                                if (rejectErrors[change.fare_id]) {
+                                  setRejectErrors((current) => ({ ...current, [change.fare_id]: '' }))
+                                }
+                              }}
+                              disabled={saving || publishing}
+                            />
+                            {rejectErrors[change.fare_id] && (
+                              <p role="alert" className="field-error">
+                                {rejectErrors[change.fare_id]}
+                              </p>
+                            )}
+                            <div className="reject-form-actions">
+                              <button
+                                type="button"
+                                disabled={saving || publishing}
+                                onClick={() => submitRejection(change.fare_id)}
+                              >
+                                {saving ? 'Saving...' : 'Confirm reject'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={saving || publishing}
+                                onClick={() => cancelRejectForm(change.fare_id)}
+                              >
+                                Cancel
+                              </button>
+                            </div>
                           </div>
                         )}
                       </td>
@@ -443,7 +507,7 @@ export default function ReviewUpdates({ onBackToImport }) {
 
           <p className="note">
             Riders keep seeing the old fares until the changes
-            are published.
+            are published. Rejected fares keep their existing prices.
           </p>
         </>
       )}
