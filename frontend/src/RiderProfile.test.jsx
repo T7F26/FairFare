@@ -1,4 +1,4 @@
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
@@ -40,7 +40,9 @@ describe('Rider Profile', () => {
     render(<RiderProfile />);
 
     await waitFor(() => expect(screen.getByRole('option', { name: 'Low-Income' })).toBeInTheDocument());
-    const names = screen.getAllByRole('option').map((option) => option.textContent);
+    const names = within(screen.getByLabelText('Rider category'))
+      .getAllByRole('option')
+      .map((option) => option.textContent);
     expect(names).toEqual([
       'Choose a category', 'Adult', 'Youth', 'Student', 'Post-Secondary Student', 'Senior', 'Low-Income',
     ]);
@@ -62,6 +64,7 @@ describe('Rider Profile', () => {
 
     await waitFor(() => expect(screen.getByRole('option', { name: 'Senior' })).toBeInTheDocument());
     await user.selectOptions(screen.getByLabelText('Rider category'), 'Senior');
+    await user.selectOptions(screen.getByLabelText('Payment method'), 'PRESTO tap');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(screen.getByRole('status')).toHaveTextContent('Rider category saved');
@@ -99,5 +102,64 @@ describe('Rider Profile', () => {
     await user.click(screen.getByRole('button', { name: 'Rider Profile' }));
 
     expect(screen.getByRole('heading', { name: 'Rider Profile' })).toBeInTheDocument();
+  });
+});
+
+describe('Rider Profile - Select Payment Method', () => {
+  async function chooseSenior(user) {
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Senior' })).toBeInTheDocument());
+    await user.selectOptions(screen.getByLabelText('Rider category'), 'Senior');
+  }
+
+  it('lists PRESTO tap, debit/credit tap and cash', () => {
+    render(<RiderProfile />);
+
+    const names = within(screen.getByLabelText('Payment method'))
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    expect(names).toEqual(['Select a payment method', 'PRESTO tap', 'Debit/credit tap', 'Cash']);
+  });
+
+  it('shows "Choose a payment method" when saving without a payment method', async () => {
+    const user = userEvent.setup();
+    render(<RiderProfile />);
+
+    await chooseSenior(user);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose a payment method');
+    expect(screen.getByLabelText('Payment method')).toHaveAttribute('aria-invalid', 'true');
+    expect(localStorage.getItem('fairfare.paymentMethod')).toBeNull();
+    expect(localStorage.getItem('fairfare.riderCategoryId')).toBeNull();
+  });
+
+  it('clears the message once a payment method is chosen', async () => {
+    const user = userEvent.setup();
+    render(<RiderProfile />);
+
+    await chooseSenior(user);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose a payment method');
+
+    await user.selectOptions(screen.getByLabelText('Payment method'), 'Cash');
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('saves Cash and keeps it after the profile is opened again', async () => {
+    const user = userEvent.setup();
+    render(<RiderProfile />);
+
+    await chooseSenior(user);
+    await user.selectOptions(screen.getByLabelText('Payment method'), 'Cash');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByRole('status')).toHaveTextContent('Rider category saved');
+    expect(screen.getByText('Cash', { selector: 'strong' })).toBeInTheDocument();
+    expect(localStorage.getItem('fairfare.paymentMethod')).toBe('cash');
+
+    cleanup();
+    render(<RiderProfile />);
+    expect(screen.getByLabelText('Payment method')).toHaveDisplayValue('Cash');
   });
 });
