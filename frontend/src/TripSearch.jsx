@@ -14,6 +14,19 @@ import './TripSearch.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
+const PAST_DEPARTURE_ERROR = 'Choose a time from now on'
+const TORONTO_DEPARTURE_CLOCK = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'America/Toronto',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+function isPastDepartureTime(time) {
+  // Compare minutes because the picker does not select seconds.
+  return time !== '' && time < TORONTO_DEPARTURE_CLOCK.format(new Date())
+}
+
 // An empty ID uses the backend's Adult fare when categories are unavailable.
 const ADULT_WITHOUT_CATEGORY_ID = { category_id: '', category_name: 'Adult' }
 
@@ -65,6 +78,14 @@ export default function TripSearch({ isGuest = false }) {
     }
   }, [isGuest])
 
+  function handleDepartureTimeChange(event) {
+    const time = event.target.value
+    setDepartureTime(time)
+    if (error === PAST_DEPARTURE_ERROR && !isPastDepartureTime(time)) {
+      setError('')
+    }
+  }
+
   async function handleSearch(event) {
     event.preventDefault()
     setError('')
@@ -85,6 +106,10 @@ export default function TripSearch({ isGuest = false }) {
     }
     if (startingPoint && startingPoint.id === destinationPoint.id) {
       setError("Start and destination can't be the same")
+      return
+    }
+    if (isPastDepartureTime(departureTime)) {
+      setError(PAST_DEPARTURE_ERROR)
       return
     }
     setIsSearching(true)
@@ -153,7 +178,8 @@ export default function TripSearch({ isGuest = false }) {
             aria-describedby="departure-time-hint"
             type="time"
             value={departureTime}
-            onChange={(e) => setDepartureTime(e.target.value)}
+            onChange={handleDepartureTimeChange}
+            aria-invalid={error === PAST_DEPARTURE_ERROR}
           />
         </label>
         <small id="departure-time-hint" className="departure-time-hint">
@@ -173,7 +199,11 @@ export default function TripSearch({ isGuest = false }) {
             ))}
           </select>
         </label>
-        {error && <p className="message error" role="alert">✖ {error}</p>}
+        {error && (
+          <p className="message error" role="alert">
+            <span aria-hidden="true">✖ </span>{error}
+          </p>
+        )}
         <button type="submit" disabled={isSearching}>
           {isSearching ? 'Searching..' : 'Search'}
         </button>

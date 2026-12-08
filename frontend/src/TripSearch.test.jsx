@@ -321,6 +321,8 @@ describe('TripSearch', () => {
     const cookieWrite = vi.spyOn(document, 'cookie', 'set');
 
     try {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-09T08:00:00-05:00'));
       const user = userEvent.setup();
       const { unmount } = render(<TripSearch isGuest />);
       await user.type(screen.getByLabelText('From'), 'Union');
@@ -357,6 +359,7 @@ describe('TripSearch', () => {
       expect(localStorage.getItem(unrelatedKey)).toBe('local');
       expect(sessionStorage.getItem(unrelatedKey)).toBe('session');
     } finally {
+      vi.useRealTimers();
       for (const write of [...storageWrites, cookieWrite]) write.mockRestore();
       localStorage.removeItem(unrelatedKey);
       sessionStorage.removeItem(unrelatedKey);
