@@ -97,6 +97,26 @@ describe('Select a Route', () => {
     expect(cardHeadings()).toEqual(shortestFirst);
   });
 
+
+  it('keeps Fewest transfers selected after returning from Route Details (#185)', async () => {
+    const user = userEvent.setup();
+    render(<TripSearch />);
+    await searchTrip(user);
+
+    const sortSelect = screen.getByRole('combobox', { name: 'Sort by:' });
+    await user.selectOptions(sortSelect, 'fewest-transfers');
+    expect(sortSelect).toHaveDisplayValue('Fewest transfers');
+    const headingsBeforeDetails = cardHeadings();
+
+    const card = screen.getByRole('heading', { name: 'LE', level: 3 }).closest('article');
+    await user.click(within(card).getByRole('button', { name: 'Select Route' }));
+    expect(screen.getByRole('heading', { name: 'Route Details' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Back/ }));
+
+    expect(screen.getByRole('combobox', { name: 'Sort by:' })).toHaveDisplayValue('Fewest transfers');
+    expect(cardHeadings()).toEqual(headingsBeforeDetails);
+  });
+
   it('shows the newly selected route after going back and selecting another one', async () => {
     const user = userEvent.setup();
     render(<TripSearch />);
