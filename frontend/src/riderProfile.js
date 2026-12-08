@@ -20,3 +20,28 @@ export function saveCategoryId(categoryId) {
     return false
   }
 }
+
+// The payment method saved on the Rider Profile (Select Payment Method story).
+// "presto" = PRESTO tap, "debit" = debit/credit tap, "cash" = cash.
+const SAVED_PAYMENT_KEY = 'fairfare.paymentMethod'
+export const PAYMENT_METHODS = ['presto', 'debit', 'cash']
+export const DEFAULT_PAYMENT_METHOD = 'presto'
+
+export function getSavedPaymentMethod() {
+  try {
+    const saved = localStorage.getItem(SAVED_PAYMENT_KEY)
+    return PAYMENT_METHODS.includes(saved) ? saved : DEFAULT_PAYMENT_METHOD
+  } catch {
+    return DEFAULT_PAYMENT_METHOD
+  }
+}
+
+export function savePaymentMethod(method) {
+  if (!PAYMENT_METHODS.includes(method)) return false
+  try {
+    localStorage.setItem(SAVED_PAYMENT_KEY, method)
+    return true
+  } catch {
+    return false
+  }
+}
