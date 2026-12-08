@@ -8,6 +8,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import NoFareDataNotice from './NoFareDataNotice.jsx'
 import PublishFeedback from './PublishFeedback.jsx'
+import {
+  MISSING_REJECT_REASON_MESSAGE,
+  formatRejectResultMessage,
+  validateRejectReason,
+} from './reviewUpdatesHelpers.js'
 import './ReviewUpdates.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -19,21 +24,6 @@ const importDateFormat = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   year: 'numeric',
 })
-
-export const MISSING_REJECT_REASON_MESSAGE = 'Enter a reason for rejecting'
-
-export function validateRejectReason(reason) {
-  if (typeof reason !== 'string' || reason.trim().length === 0) {
-    return { valid: false, message: MISSING_REJECT_REASON_MESSAGE }
-  }
-  return { valid: true, message: '' }
-}
-
-export function formatRejectResultMessage(didSucceed) {
-  return didSucceed
-    ? { type: 'status', text: 'Fare rejected' }
-    : { type: 'alert', text: 'Could not reject the change. Try again.' }
-}
 
 function displayName(value) {
   return typeof value === 'string' ? value.trim() : ''

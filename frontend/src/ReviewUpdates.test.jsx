@@ -4,11 +4,12 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@testing-library/jest-dom/vitest'
 import App from './App.jsx'
-import ReviewUpdates, {
+import ReviewUpdates from './ReviewUpdates.jsx'
+import {
   MISSING_REJECT_REASON_MESSAGE,
   formatRejectResultMessage,
   validateRejectReason,
-} from './ReviewUpdates.jsx'
+} from './reviewUpdatesHelpers.js'
 
 const fetchMock = vi.fn()
 const adultFare = {
