@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import {
   getSavedCategoryId,
   saveCategoryId,
-  getSavedPaymentMethod,
+  getChosenPaymentMethod,
   savePaymentMethod,
   getPaymentMethodLabel,
   PAYMENT_METHODS,
@@ -17,11 +17,12 @@ export default function RiderProfile({ onFindTrip }) {
   const [selectedId, setSelectedId] = useState(getSavedCategoryId())
   const [savedId, setSavedId] = useState(getSavedCategoryId())
 
+  // Starts empty ("Choose a payment method") until the rider saves a method (#163).
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(
-    getSavedPaymentMethod()
+    getChosenPaymentMethod()
   )
   const [savedPaymentMethod, setSavedPaymentMethod] = useState(
-    getSavedPaymentMethod()
+    getChosenPaymentMethod()
   )
 
   const [message, setMessage] = useState('')
@@ -65,6 +66,11 @@ export default function RiderProfile({ onFindTrip }) {
       return
     }
 
+    if (!selectedPaymentMethod) {
+      setError('Choose a payment method')
+      return
+    }
+
     if (!saveCategoryId(selectedId)) {
       setError('Your rider category could not be saved in this browser.')
       return
@@ -92,7 +98,11 @@ export default function RiderProfile({ onFindTrip }) {
 
       <p className="rider-profile-current">
         Payment method:{' '}
-        <strong>{getPaymentMethodLabel(savedPaymentMethod)}</strong>
+        <strong>
+          {savedPaymentMethod
+            ? getPaymentMethodLabel(savedPaymentMethod)
+            : 'Not chosen yet'}
+        </strong>
       </p>
 
       <form onSubmit={handleSave} noValidate>
@@ -135,7 +145,11 @@ export default function RiderProfile({ onFindTrip }) {
             setError('')
             setMessage('')
           }}
+          aria-invalid={error === 'Choose a payment method'}
         >
+          {!savedPaymentMethod && (
+            <option value="">Choose a payment method</option>
+          )}
           {PAYMENT_METHODS.map((method) => (
             <option key={method.value} value={method.value}>
               {method.label}
