@@ -115,14 +115,72 @@ test("rejects a search with a missing starting point or destination", async (t) 
   assert.strictEqual(calls.length, 0);
 });
 
-test("uses today's local date when no travel date is sent", async (t) => {
+test("preserves a selected departure time when defaulting the date to Toronto", async (t) => {
   const calls = mockSearch(t, [sampleRoute]);
-  const { travel_date: _unused, ...withoutDate } = validSearch;
+  const { travel_date: _unused, ...search } = validSearch;
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-01-02T02:37:45Z") });
 
-  const response = await request(app).post(SEARCH_URL).send(withoutDate);
+  await request(app).post(SEARCH_URL).send({ ...search, departure_time: "08:15" }).expect(200);
 
-  assert.strictEqual(response.status, 200);
-  assert.strictEqual(calls[0].params[5], new Date().toLocaleDateString("en-CA"));
+  assert.match(calls[0].sql, /find_routes/);
+  assert.deepStrictEqual(calls[0].params.slice(4), ["08:15", "2026-01-01"]);
+});
+
+test("defaults both date and missing departure time in Toronto on a UTC host", async (t) => {
+  const originalTimeZone = process.env.TZ;
+  process.env.TZ = "UTC";
+  t.after(() => {
+    if (originalTimeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTimeZone;
+  });
+  assert.strictEqual(new Intl.DateTimeFormat().resolvedOptions().timeZone, "UTC");
+
+  const calls = mockSearch(t, [sampleRoute]);
+  const { departure_time: _time, travel_date: _date, ...search } = validSearch;
+  t.mock.timers.enable({ apis: ["Date"] });
+
+  for (const [instant, torontoTime, torontoDate] of [
+    ["2026-01-02T02:37:45Z", "21:37:45", "2026-01-01"],
+    ["2026-07-02T02:37:45Z", "22:37:45", "2026-07-01"],
+    ["2026-07-02T04:00:05Z", "00:00:05", "2026-07-02"],
+    ["2026-03-08T06:59:59Z", "01:59:59", "2026-03-08"],
+    ["2026-03-08T07:00:00Z", "03:00:00", "2026-03-08"],
+  ]) {
+    t.mock.timers.setTime(Date.parse(instant));
+    calls.length = 0;
+    await request(app).post(SEARCH_URL).send(search).expect(200);
+
+    assert.match(calls[0].sql, /find_routes/);
+    assert.deepStrictEqual(calls[0].params.slice(4), [torontoTime, torontoDate], instant);
+  }
+});
+
+test("defaults empty departure times while preserving an explicit travel date", async (t) => {
+  const calls = mockSearch(t, [sampleRoute]);
+  const { departure_time: _time, ...search } = validSearch;
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-07-02T16:25:17Z") });
+
+  for (const departure_time of ["", "  ", null]) {
+    calls.length = 0;
+    await request(app).post(SEARCH_URL).send({ ...search, departure_time }).expect(200);
+
+    assert.match(calls[0].sql, /find_routes/);
+    assert.deepStrictEqual(calls[0].params.slice(4), ["12:25:17", validSearch.travel_date]);
+  }
+});
+
+test("rejects malformed departure times before reading the database", async (t) => {
+  const calls = mockSearch(t, [sampleRoute]);
+
+  for (const departure_time of [":00", "08", "24:00", "12:60", "08:30:60", "08:30Z", 830, true, []]) {
+    const response = await request(app)
+      .post(SEARCH_URL)
+      .send({ ...validSearch, departure_time, category_id: 5 })
+      .expect(400);
+
+    assert.strictEqual(response.body.code, "INVALID_DEPARTURE_TIME", JSON.stringify(departure_time));
+  }
+  assert.strictEqual(calls.length, 0);
 });
 
 test("returns SEARCH_FAILED when the database search fails", async (t) => {

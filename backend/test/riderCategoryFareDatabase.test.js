@@ -113,4 +113,22 @@ test("route search uses rider category IDs and agency discounts from PostgreSQL 
     { type: "transfer", from_agency: "ttc", to_agency: "miway", amount: 0 },
     seniorRoute.fare_breakdown[1],
   ]);
+
+  await t.test("includes departures at and after the requested cutoff while excluding earlier trips", async () => {
+    await db.query(`
+      INSERT INTO trips (trip_id, route_id, service_id) VALUES ('ttc_later', 'ttc_R', 'service');
+      INSERT INTO stop_times (trip_id, arrival_time, departure_time, stop_id, stop_sequence) VALUES
+        ('ttc_later', '08:12:00', '08:12:00', 'start', 1),
+        ('ttc_later', '08:32:00', '08:32:00', 'transfer', 2);
+    `);
+
+    const atCutoff = await search({ ...ttcTrip, departure_time: "08:05:00" }).expect(200);
+    assert.deepEqual(atCutoff.body.routes.map(({ depart_1 }) => depart_1).sort(), ["08:05:00", "08:12:00"]);
+
+    const afterCutoff = await search({ ...ttcTrip, departure_time: "08:05:01" }).expect(200);
+    assert.deepEqual(afterCutoff.body.routes.map(({ depart_1 }) => depart_1), ["08:12:00"]);
+
+    const afterLastDeparture = await search({ ...ttcTrip, departure_time: "08:12:01" }).expect(404);
+    assert.equal(afterLastDeparture.body.code, "NO_ROUTES_FOUND");
+  });
 });
