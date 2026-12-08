@@ -1,0 +1,404 @@
+/* FairFare theme: one light colour scheme for every screen.
+   Loaded after the screen styles (see main.jsx) so the whole app uses the same colours,
+   cards, buttons, lists, tables and messages. Colours are kept in variables below. */
+
+:root {
+  --ff-page: #eef1f7;
+  --ff-card: #ffffff;
+  --ff-text: #1e2a44;
+  --ff-muted: #5a6478;
+  --ff-border: #d6dbe6;
+  --ff-blue: #3d6cf0;
+  --ff-blue-dark: #2f57c9;
+  --ff-blue-light: #eaf0ff;
+  --ff-green: #1d6b34;
+  --ff-green-bg: #e8f7ec;
+  --ff-green-border: #2f9e55;
+  --ff-red: #9b1c1c;
+  --ff-red-bg: #fdecec;
+  --ff-red-border: #d64545;
+  --ff-radius: 12px;
+  --ff-shadow: 0 4px 16px rgba(30, 42, 68, 0.08);
+
+  color-scheme: light;
+  color: var(--ff-text);
+  background: var(--ff-page);
+  font: 16px/1.5 system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
+body {
+  background: var(--ff-page);
+  color: var(--ff-text);
+}
+
+#root {
+  border-inline: none;
+  padding: 16px 16px 48px;
+}
+
+/* Headings */
+#root h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  color: var(--ff-text);
+  margin: 0 0 16px;
+}
+
+#root h2 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--ff-text);
+  margin: 0 0 12px;
+}
+
+#root h3 {
+  font-size: 1.1rem;
+  color: var(--ff-text);
+}
+
+#root p,
+#root li,
+#root label,
+#root td,
+#root th {
+  color: var(--ff-text);
+}
+
+/* Top menu (Main Screen / Admin and the admin pages) */
+#root .admin-nav {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 8px auto 20px;
+  background: var(--ff-card);
+  border: 1px solid var(--ff-border);
+  border-radius: 999px;
+  box-shadow: var(--ff-shadow);
+}
+
+#root .admin-nav button {
+  padding: 8px 16px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ff-blue);
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+#root .admin-nav button:hover {
+  background: var(--ff-blue-light);
+}
+
+#root .admin-nav button:disabled,
+#root .admin-nav button[aria-current='page'] {
+  color: #ffffff;
+  background: var(--ff-blue);
+  opacity: 1;
+  cursor: default;
+}
+
+/* Every screen sits on a white card */
+#root .main-screen,
+#root .trip-search,
+#root .rider-profile,
+#root .import-data,
+#root .review-updates,
+#root .rider-categories,
+#root .fare-tests,
+#root main > section {
+  background: var(--ff-card);
+  color: var(--ff-text);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  box-shadow: var(--ff-shadow);
+}
+
+#root .main-screen-intro,
+#root .main-screen-note,
+#root .subtitle,
+#root .note,
+#root .rider-profile-current {
+  color: var(--ff-muted);
+}
+
+/* Buttons: blue for the main action, white with a blue border for the rest */
+#root button {
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  padding: 9px 18px;
+  color: #ffffff;
+  background: var(--ff-blue);
+  border: 1px solid var(--ff-blue);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+#root button:hover:not(:disabled) {
+  background: var(--ff-blue-dark);
+  border-color: var(--ff-blue-dark);
+}
+
+#root button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+#root button:focus-visible {
+  outline: 3px solid #ffbf47;
+  outline-offset: 2px;
+}
+
+#root .fare-breakdown-back,
+#root .continue-as-guest,
+#root .edit-discount-btn.secondary,
+#root .reject-form-actions button:last-child,
+#root .rider-profile-actions button:last-child {
+  color: var(--ff-blue);
+  background: #ffffff;
+  border: 1px solid var(--ff-blue);
+}
+
+#root .fare-breakdown-back:hover,
+#root .continue-as-guest:hover,
+#root .edit-discount-btn.secondary:hover,
+#root .reject-form-actions button:last-child:hover,
+#root .rider-profile-actions button:last-child:hover {
+  background: var(--ff-blue-light);
+}
+
+/* Text boxes and lists: dark text on white */
+#root input,
+#root select,
+#root textarea {
+  font-family: inherit;
+  font-size: 1rem;
+  color: var(--ff-text);
+  background: #ffffff;
+  border: 1px solid #b8c0d0;
+  border-radius: 8px;
+  padding: 9px 12px;
+  box-sizing: border-box;
+}
+
+#root input::placeholder,
+#root textarea::placeholder {
+  color: #8a93a6;
+}
+
+#root input:focus,
+#root select:focus,
+#root textarea:focus {
+  outline: 2px solid var(--ff-blue);
+  outline-offset: 1px;
+}
+
+#root select option {
+  color: var(--ff-text);
+  background: #ffffff;
+}
+
+#root input[type='file'] {
+  border: 1px dashed #b8c0d0;
+  background: var(--ff-blue-light);
+}
+
+/* Stop suggestions */
+#root .suggestions-list {
+  background: #ffffff;
+  border: 1px solid var(--ff-border);
+  border-radius: 8px;
+  box-shadow: var(--ff-shadow);
+}
+
+#root .suggestion-item {
+  color: var(--ff-text);
+  background: #ffffff;
+}
+
+#root .suggestion-item:hover,
+#root .suggestion-item[aria-selected='true'] {
+  background: var(--ff-blue-light);
+}
+
+/* Tables */
+#root table {
+  border-collapse: collapse;
+  background: #ffffff;
+  border: 1px solid var(--ff-border);
+  border-radius: 8px;
+}
+
+#root th {
+  background: var(--ff-blue-light);
+  font-weight: 700;
+}
+
+#root th,
+#root td {
+  border: 1px solid var(--ff-border);
+  padding: 10px 12px;
+}
+
+/* Route cards */
+#root .route-card {
+  background: #ffffff;
+  color: var(--ff-text);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  box-shadow: var(--ff-shadow);
+}
+
+#root .route-results h2,
+#root .route-details h2,
+#root .fare-breakdown h2 {
+  color: var(--ff-text);
+}
+
+/* Messages: green box when something worked, red box for problems */
+#root .message,
+#root .status-message {
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--ff-border);
+  border-left: 6px solid var(--ff-blue);
+  background: var(--ff-blue-light);
+  color: var(--ff-text);
+  font-weight: 600;
+}
+
+#root .message.success,
+#root .rider-profile-saved {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+  color: var(--ff-green);
+  background: var(--ff-green-bg);
+  border: 1px solid #9fd8ae;
+  border-left: 6px solid var(--ff-green-border);
+}
+
+#root .message.error,
+#root .field-error,
+#root .rider-profile-error,
+#root .edit-discount-feedback.is-error,
+#root [role='alert'] {
+  color: var(--ff-red);
+  background: var(--ff-red-bg);
+  border: 1px solid #f5a3a3;
+  border-left: 6px solid var(--ff-red-border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-weight: 600;
+}
+
+/* Edit discount pop-up */
+#root .edit-discount-modal {
+  background: #ffffff;
+  color: var(--ff-text);
+  border-radius: var(--ff-radius);
+}
+
+/* Same width for every screen card, so moving between screens feels steady */
+#root .main-screen,
+#root .trip-search,
+#root .rider-profile,
+#root .import-data,
+#root .review-updates,
+#root .rider-categories,
+#root > main {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto 24px;
+  padding: 24px 28px;
+  box-sizing: border-box;
+}
+
+#root > main {
+  background: var(--ff-card);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  box-shadow: var(--ff-shadow);
+}
+
+#root .rider-profile {
+  max-width: 560px;
+}
+
+/* Wide tables scroll inside their card instead of being cut off */
+#root .table-wrap,
+#root .review-updates,
+#root .rider-categories {
+  overflow-x: auto;
+}
+
+#root .row-actions,
+#root .review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Small table buttons (Edit discount, Run) */
+#root td button {
+  padding: 6px 12px;
+  font-size: 0.9rem;
+}
+
+#root .rider-categories td button {
+  color: var(--ff-blue);
+  background: #ffffff;
+  border: 1px solid var(--ff-blue);
+}
+
+#root .rider-categories td button:hover {
+  background: var(--ff-blue-light);
+}
+
+/* Main menu, the same on every screen */
+#root .app-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto 16px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  background: var(--ff-card);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  box-shadow: var(--ff-shadow);
+}
+
+#root .app-nav-brand {
+  margin-right: auto;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--ff-blue);
+}
+
+#root .app-nav button {
+  padding: 8px 14px;
+  font-size: 0.95rem;
+  color: var(--ff-blue);
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+}
+
+#root .app-nav button:hover:not(.app-nav-current) {
+  background: var(--ff-blue-light);
+}
+
+#root .app-nav button.app-nav-current {
+  color: #ffffff;
+  background: var(--ff-blue);
+}
+
+#root .open-review {
+  margin-top: 12px;
+}
