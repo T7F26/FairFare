@@ -346,7 +346,7 @@ describe('TripSearch', () => {
       expect(screen.getByLabelText('From')).toHaveValue('');
       expect(screen.getByLabelText('To')).toHaveValue('');
       expect(screen.getByRole('option', { name: 'Adult' }).selected).toBe(true);
-      expect(screen.getByLabelText('Departure Time')).toHaveValue('08:00');
+      expect(screen.getByLabelText('Departure Time')).toHaveValue('');
       expect(screen.queryByRole('heading', { name: 'Available Routes' })).not.toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: /Fare breakdown/ })).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Search', exact: true }));

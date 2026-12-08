@@ -17,6 +17,19 @@ const riderCategories = require("./riderCategories");
 const { attachRouteFares, compareRoutesByLowestFare, markCheapestRoutes } = require("./routeFare");
 const fareTestRunner = require("./fareTestRunner");
 
+// Use one Toronto clock for the search date and time, including at midnight.
+const TORONTO_ROUTE_CLOCK = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Toronto",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+const DEPARTURE_TIME_FORMAT = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
+
 const app = express();
 
 // TODO: Add authentication and admin authorization
@@ -494,20 +507,33 @@ app.post("/api/search/routes", async (req, res) => {
     const parsedStartLon = Number(start_lon);
     const parsedEndLat = Number(end_lat);
     const parsedEndLon = Number(end_lon);
-    const searchDate = travel_date || new Date().toLocaleDateString("en-CA");
 
     if (
       Number.isNaN(parsedStartLat) ||
       Number.isNaN(parsedStartLon) ||
       Number.isNaN(parsedEndLat) ||
-      Number.isNaN(parsedEndLon) ||
-      !departure_time
+      Number.isNaN(parsedEndLon)
     ) {
       return res.status(400).json({
         code: "MISSING_FIELDS",
-        message: "Start, destination, and time are required.",
+        message: "Start and destination are required.",
       });
     }
+
+    const selectedTime = typeof departure_time === "string" ? departure_time.trim() : departure_time;
+    const useNow = selectedTime == null || selectedTime === "";
+    if (!useNow && (typeof selectedTime !== "string" || !DEPARTURE_TIME_FORMAT.test(selectedTime))) {
+      return res.status(400).json({
+        code: "INVALID_DEPARTURE_TIME",
+        message: "Enter a valid departure time.",
+      });
+    }
+
+    const toronto = Object.fromEntries(
+      TORONTO_ROUTE_CLOCK.formatToParts(new Date()).map(({ type, value }) => [type, value])
+    );
+    const searchTime = useNow ? `${toronto.hour}:${toronto.minute}:${toronto.second}` : selectedTime;
+    const searchDate = travel_date || `${toronto.year}-${toronto.month}-${toronto.day}`;
 
     // Rider category is optional; without one the adult fare is used.
     let categoryId = null;
@@ -548,7 +574,7 @@ app.post("/api/search/routes", async (req, res) => {
         parsedStartLon,
         parsedEndLat,
         parsedEndLon,
-        departure_time,
+        searchTime,
         searchDate
       ]
     );
