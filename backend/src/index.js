@@ -563,7 +563,8 @@ app.post("/api/search/routes", async (req, res) => {
     const routesWithFares = markCheapestRoutes(
       await attachRouteFares(result.rows, {
         categoryId,
-        paymentMethod: payment_method
+        // "presto" or "debit" = tap (One Fare transfers), "cash" = every ride charged.
+        paymentMethod: String(payment_method || "presto").trim().toLowerCase()
       })
     );
     if(sort_by==='fewest-transfers'){
