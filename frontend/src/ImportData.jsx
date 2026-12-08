@@ -45,7 +45,7 @@ function checkBeforeUpload(agency, file) {
   return ''
 }
 
-export default function ImportData() {
+export default function ImportData({ onOpenReview }) {
   const [agency, setAgency] = useState('')
   const [file, setFile] = useState(null)
   const [error, setError] = useState('')
@@ -127,6 +127,11 @@ export default function ImportData() {
               : 'records imported. The changes are waiting in Review Updates.'}
           </p>
           {uploadResult.fareSnapshotComplete === false && <NoFareDataNotice />}
+          {onOpenReview && (
+            <button type="button" className="open-review" onClick={onOpenReview}>
+              Go to Review Updates →
+            </button>
+          )}
         </>
       )}
     </div>
