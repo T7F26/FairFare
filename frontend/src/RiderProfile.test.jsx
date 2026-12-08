@@ -40,7 +40,9 @@ describe('Rider Profile', () => {
     render(<RiderProfile />);
 
     await waitFor(() => expect(screen.getByRole('option', { name: 'Low-Income' })).toBeInTheDocument());
-    const names = screen.getAllByRole('option').map((option) => option.textContent);
+    const names = Array.from(
+      screen.getByLabelText('Rider category').querySelectorAll('option')
+    ).map((option) => option.textContent);
     expect(names).toEqual([
       'Choose a category', 'Adult', 'Youth', 'Student', 'Post-Secondary Student', 'Senior', 'Low-Income',
     ]);

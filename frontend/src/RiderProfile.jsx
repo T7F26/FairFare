@@ -1,7 +1,13 @@
-// Rider Profile screen (Select Rider Category story).
-// The rider chooses one category and saves it; searches then use it for every fare.
+
 import { useEffect, useState } from 'react'
-import { getSavedCategoryId, saveCategoryId } from './riderProfile.js'
+import {
+  getSavedCategoryId,
+  saveCategoryId,
+  getSavedPaymentMethod,
+  savePaymentMethod,
+  getPaymentMethodLabel,
+  PAYMENT_METHODS,
+} from './riderProfile.js'
 import './RiderProfile.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -10,54 +16,88 @@ export default function RiderProfile({ onFindTrip }) {
   const [categories, setCategories] = useState([])
   const [selectedId, setSelectedId] = useState(getSavedCategoryId())
   const [savedId, setSavedId] = useState(getSavedCategoryId())
+
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(
+    getSavedPaymentMethod()
+  )
+  const [savedPaymentMethod, setSavedPaymentMethod] = useState(
+    getSavedPaymentMethod()
+  )
+
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
     let isCurrent = true
+
     fetch(`${API_URL}/api/rider-categories`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!isCurrent || !data) return
+
         const rows = Array.isArray(data) ? data : data.categories
-        if (Array.isArray(rows)) setCategories(rows)
+
+        if (Array.isArray(rows)) {
+          setCategories(rows)
+        }
       })
       .catch(() => {
-        if (isCurrent) setError('Rider categories could not be loaded. Try again later.')
+        if (isCurrent) {
+          setError('Rider categories could not be loaded. Try again later.')
+        }
       })
+
     return () => {
       isCurrent = false
     }
   }, [])
 
   const nameOf = (id) =>
-    categories.find((cat) => String(cat.category_id) === String(id))?.category_name || ''
+    categories.find((cat) => String(cat.category_id) === String(id))
+      ?.category_name || ''
 
   function handleSave(event) {
     event.preventDefault()
     setMessage('')
+
     if (!selectedId) {
       setError('Choose a rider category')
       return
     }
+
     if (!saveCategoryId(selectedId)) {
       setError('Your rider category could not be saved in this browser.')
       return
     }
+
+    if (!savePaymentMethod(selectedPaymentMethod)) {
+      setError('Your payment method could not be saved in this browser.')
+      return
+    }
+
     setError('')
     setSavedId(selectedId)
+    setSavedPaymentMethod(selectedPaymentMethod)
     setMessage('Rider category saved')
   }
 
   return (
     <section className="rider-profile">
       <h1>Rider Profile</h1>
+
       <p className="rider-profile-current">
-        Rider category: <strong>{nameOf(savedId) || 'Not chosen yet'}</strong>
+        Rider category:{' '}
+        <strong>{nameOf(savedId) || 'Not chosen yet'}</strong>
+      </p>
+
+      <p className="rider-profile-current">
+        Payment method:{' '}
+        <strong>{getPaymentMethodLabel(savedPaymentMethod)}</strong>
       </p>
 
       <form onSubmit={handleSave} noValidate>
         <label htmlFor="profile-category">Rider category</label>
+
         <select
           id="profile-category"
           value={selectedId}
@@ -69,9 +109,36 @@ export default function RiderProfile({ onFindTrip }) {
           aria-invalid={error === 'Choose a rider category'}
         >
           <option value="">Choose a category</option>
+
           {categories.map((cat) => (
-            <option key={cat.category_id} value={String(cat.category_id)}>
+            <option
+              key={cat.category_id}
+              value={String(cat.category_id)}
+            >
               {cat.category_name}
+            </option>
+          ))}
+        </select>
+
+        <label
+          htmlFor="profile-payment-method"
+          style={{ marginTop: '18px' }}
+        >
+          Payment method
+        </label>
+
+        <select
+          id="profile-payment-method"
+          value={selectedPaymentMethod}
+          onChange={(e) => {
+            setSelectedPaymentMethod(e.target.value)
+            setError('')
+            setMessage('')
+          }}
+        >
+          {PAYMENT_METHODS.map((method) => (
+            <option key={method.value} value={method.value}>
+              {method.label}
             </option>
           ))}
         </select>
@@ -81,6 +148,7 @@ export default function RiderProfile({ onFindTrip }) {
             {error}
           </p>
         )}
+
         {message && (
           <p className="rider-profile-saved" role="status">
             {message}
@@ -89,6 +157,7 @@ export default function RiderProfile({ onFindTrip }) {
 
         <div className="rider-profile-actions">
           <button type="submit">Save</button>
+
           {onFindTrip && (
             <button type="button" onClick={onFindTrip}>
               Find your trip
