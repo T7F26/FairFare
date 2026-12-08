@@ -136,6 +136,11 @@ function mockFareReviewDatabase(t) {
       if (statement.includes("AS approved_count")) {
         return { rows: [{ total_count: 1, approved_count: status === "approved" ? 1 : 0 }] };
       }
+      if (statement.includes("AS resolved_count")) {
+        return {
+          rows: [{ total_count: 1, resolved_count: status === "approved" || status === "rejected" ? 1 : 0 }],
+        };
+      }
       assert.fail(`Unexpected query during fare approval: ${statement}`);
     },
     release() {},
@@ -178,7 +183,7 @@ test("approving and undoing a pending fare leave the published price unchanged",
   const undoneReview = await request(app).get("/api/admin/fare-changes").expect(200);
   assert.deepStrictEqual(undoneReview.body.changes, [{ ...pendingFare, agency_id: agencyId, status: "waiting" }]);
   assert.deepStrictEqual(await listPublishedFares(agencyId), [publishedFare]);
-  assert.deepStrictEqual(statusWrites, [[agencyId, fareId, "approved"], [agencyId, fareId, "waiting"]]);
+  assert.deepStrictEqual(statusWrites, [[agencyId, fareId, "approved", null], [agencyId, fareId, "waiting", null]]);
 });
 
 test("POST /api/admin/fare-changes/publish - no approved changes", async (t) => {

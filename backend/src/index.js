@@ -224,12 +224,14 @@ app.get("/api/admin/fare-changes", async (req, res) => {
   }
 });
 
-// Approve or undo a fare change status - Issue #28
+// Approve, reject, or undo a fare change status - Issue #28 / Issue #250
 app.patch("/api/admin/fare-changes/:fareId/status", async (req, res) => {
   try {
+    const reason = req.body?.reason ?? req.body?.rejectionReason ?? null;
     const result = await fareChanges.setFareChangeStatus(
       req.params.fareId,
-      req.body?.status
+      req.body?.status,
+      reason
     );
     return res.status(200).json(result);
   } catch (error) {
