@@ -114,13 +114,37 @@ function markCheapestRoutes(routes) {
     }
   }
 
-  return routes.map((route) => {
-    const cents = fareToCentsInt(route?.total_fare);
-    return {
-      ...route,
-      is_cheapest: lowestCents !== null && cents !== null && cents === lowestCents,
-    };
+  // The search lists the same route at several departure times. Those are one route option,
+  // so only its earliest departure gets the label; a different route with the same lowest
+  // fare gets its own label.
+  const labelled = new Map();
+  routes.forEach((route, index) => {
+    if (lowestCents === null || fareToCentsInt(route?.total_fare) !== lowestCents) return;
+    const key = routeKey(route);
+    const current = labelled.get(key);
+    if (current === undefined || departSeconds(route) < departSeconds(routes[current])) {
+      labelled.set(key, index);
+    }
   });
+  const cheapestIndexes = new Set(labelled.values());
+
+  return routes.map((route, index) => ({
+    ...route,
+    is_cheapest: cheapestIndexes.has(index),
+  }));
+}
+
+// The agencies and route numbers in order, e.g. "ttc|2||||ttc|510".
+function routeKey(route) {
+  return [route.agency_1, route.route_1, route.agency_mid, route.route_mid, route.agency_2, route.route_2]
+    .map((part) => part ?? "")
+    .join("|");
+}
+
+// Departure of the first ride in seconds after midnight ("8:02:14" -> 28934).
+function departSeconds(route) {
+  const [h = 0, m = 0, s = 0] = String(route.depart_1 ?? "").split(":").map(Number);
+  return h * 3600 + m * 60 + s;
 }
 
 // Works out the fare lines and total for one route, using the given price for each agency.
