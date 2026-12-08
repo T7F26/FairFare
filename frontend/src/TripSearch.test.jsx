@@ -63,6 +63,120 @@ afterEach(() => {
   cleanup();
 });
 
+function setTorontoMorning() {
+  // Keep debounce timers real while fixing Toronto at 10:15:45 in standard time.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-08T15:15:45Z'));
+}
+
+describe('TripSearch departure time (#217)', () => {
+  beforeEach(setTorontoMorning);
+  afterEach(() => vi.useRealTimers());
+
+  const departureInput = () => screen.getByLabelText('Departure Time');
+  const searchButton = () => screen.getByRole('button', { name: 'Search', exact: true });
+  const searchBodies = () => fetchMock.mock.calls
+    .filter(([url]) => url.includes('/api/search/routes'))
+    .map(([, options]) => JSON.parse(options.body));
+
+  function chooseTime(value) {
+    fireEvent.change(departureInput(), { target: { value } });
+  }
+
+  async function selectTripLocations(user) {
+    await user.type(screen.getByLabelText('From'), 'Union');
+    await user.click(await screen.findByText('Union Station'));
+    await user.type(screen.getByLabelText('To'), 'End');
+    await user.click(await screen.findByText('End Point'));
+  }
+
+  it('starts empty with an accessible Now hint and lets the backend choose the time and date', async () => {
+    const user = userEvent.setup();
+    render(<TripSearch />);
+
+    expect(departureInput()).toHaveValue('');
+    expect(departureInput()).toHaveAccessibleDescription('Now');
+    expect(screen.getByText('Now', { exact: true })).toBeVisible();
+
+    await selectTripLocations(user);
+    await user.click(searchButton());
+
+    expect(searchBodies()).toHaveLength(1);
+    expect(searchBodies()[0]).not.toHaveProperty('departure_time');
+    expect(searchBodies()[0]).not.toHaveProperty('travel_date');
+  });
+
+  it('sends a chosen future time and returns to Now when it is cleared', async () => {
+    const user = userEvent.setup();
+    render(<TripSearch />);
+    await selectTripLocations(user);
+
+    chooseTime('11:30');
+    await user.click(searchButton());
+    expect(searchBodies()).toHaveLength(1);
+    expect(searchBodies()[0]).toHaveProperty('departure_time', '11:30:00');
+
+    chooseTime('');
+    expect(departureInput()).toHaveAccessibleDescription('Now');
+    await user.click(searchButton());
+    expect(searchBodies()).toHaveLength(2);
+    expect(searchBodies()[1]).not.toHaveProperty('departure_time');
+  });
+
+  it('blocks a past time and clears its message when corrected', async () => {
+    const user = userEvent.setup();
+    render(<TripSearch />);
+    await selectTripLocations(user);
+
+    chooseTime('10:14');
+    await user.click(searchButton());
+
+    expect(screen.getByText('Choose a time from now on', { exact: true })).toBeInTheDocument();
+    expect(departureInput()).toHaveAttribute('aria-invalid', 'true');
+    expect(searchBodies()).toEqual([]);
+
+    chooseTime('10:10');
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose a time from now on');
+
+    chooseTime('10:16');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(departureInput()).toHaveAttribute('aria-invalid', 'false');
+    await user.click(searchButton());
+    expect(searchBodies()).toHaveLength(1);
+    expect(searchBodies()[0]).toHaveProperty('departure_time', '10:16:00');
+  });
+
+  it('clears the past-time message when the picker is cleared', async () => {
+    const user = userEvent.setup();
+    render(<TripSearch />);
+    await selectTripLocations(user);
+
+    chooseTime('10:14');
+    await user.click(searchButton());
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose a time from now on');
+
+    chooseTime('');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(departureInput()).toHaveAccessibleDescription('Now');
+    await user.click(searchButton());
+    expect(searchBodies()).toHaveLength(1);
+    expect(searchBodies()[0]).not.toHaveProperty('departure_time');
+  });
+
+  it('accepts the current selectable minute even after that minute has started', async () => {
+    const user = userEvent.setup();
+    render(<TripSearch />);
+    await selectTripLocations(user);
+
+    chooseTime('10:15');
+    await user.click(searchButton());
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(searchBodies()).toHaveLength(1);
+    expect(searchBodies()[0]).toHaveProperty('departure_time', '10:15:00');
+  });
+});
+
 describe('TripSearch', () => {
   it('sets Union Station as the destination and requires a starting point', async () => {
     const user = userEvent.setup();
