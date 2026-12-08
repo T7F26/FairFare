@@ -65,3 +65,7 @@
   background-color: #fff5f5;
 }
 
+
+.trip-search .departure-time-hint {
+  margin-block-start: -10px;
+}
