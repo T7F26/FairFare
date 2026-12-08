@@ -52,6 +52,17 @@ function mockSearchWithFares(t, routeRows, fareRows = []) {
   return calls;
 }
 
+test("searches at the current Toronto time when departure_time is omitted", async (t) => {
+  const calls = mockSearch(t, [sampleRoute]);
+  const { departure_time: _time, ...search } = validSearch;
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-02T12:08:22Z") });
+
+  await request(app).post(SEARCH_URL).send(search).expect(200);
+
+  assert.match(calls[0].sql, /find_routes/);
+  assert.strictEqual(calls[0].params[4], "07:08:22");
+});
+
 test("returns the routes found for a valid search", async (t) => {
   const calls = mockSearch(t, [sampleRoute]);
 
@@ -88,10 +99,10 @@ test("returns NO_ROUTES_FOUND when no route runs at that time", async (t) => {
   });
 });
 
-test("rejects a search with a missing starting point, destination or time", async (t) => {
+test("rejects a search with a missing starting point or destination", async (t) => {
   const calls = mockSearch(t, [sampleRoute]);
 
-  for (const field of ["start_lat", "start_lon", "end_lat", "end_lon", "departure_time"]) {
+  for (const field of ["start_lat", "start_lon", "end_lat", "end_lon"]) {
     const body = { ...validSearch };
     delete body[field];
 
