@@ -11,6 +11,20 @@ export const PAYMENT_METHODS = [
   { value: 'cash', label: 'Cash' },
 ]
 
+// Searches use PRESTO tap until the rider saves a payment method.
+export const DEFAULT_PAYMENT_METHOD = 'presto'
+
+// The payment method the rider actually saved, or '' if none was saved yet (#163).
+// The Rider Profile uses it so the dropdown starts on "Choose a payment method".
+export function getChosenPaymentMethod() {
+  try {
+    const saved = localStorage.getItem(SAVED_PAYMENT_KEY)
+    return PAYMENT_METHODS.some((method) => method.value === saved) ? saved : ''
+  } catch {
+    return ''
+  }
+}
+
 export function getSavedCategoryId() {
   try {
     return localStorage.getItem(SAVED_CATEGORY_KEY) || ''
@@ -36,9 +50,9 @@ export function getSavedPaymentMethod() {
       return saved
     }
 
-    return 'presto'
+    return DEFAULT_PAYMENT_METHOD
   } catch {
-    return 'presto'
+    return DEFAULT_PAYMENT_METHOD
   }
 }
 
