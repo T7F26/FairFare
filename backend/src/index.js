@@ -545,6 +545,15 @@ app.post("/api/auth/logout", auth.authenticate, async(req, res)=>{
     return res.status(500).json({error: "Could not log out."});
   }
 });
+app.get("/api/favorites", auth.authenticate, async(req, res) => {
+  try{
+    const result= await pool.query(`SELECT journey_id, start_name, start_lat, start_lon, end_name, end_lat, end_lon, added_at FROM favorites WHERE user_id = $1 ORDER BY added_at DESC, journey_id DESC`, [req.user.user_id]);
+    return res.status(200).json(result.rows);
+  }catch(error){
+    console.error("Loading saved routes failed: ", error);
+    return res.status(500).json({error: "Could not load saved routes."});
+  }
+});
 app.post("/api/favorites", auth.authenticate, async(req,res) =>{
   try{
     const{start_name, start_lat, start_lon, end_name, end_lat, end_lon}=req.body;
