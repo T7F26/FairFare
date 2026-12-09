@@ -4,9 +4,19 @@ import {describe, it, expect, vi, beforeEach} from "vitest";
 import ImportData from "./ImportData";
 import "@testing-library/jest-dom";
 
+// Import Data also loads the last-updated dates (#258), so the fake server answers that
+// request separately and gives every other request the upload response set by mockUpload.
+let uploadResponse;
+const mockUpload = (response) => { uploadResponse = response; };
+
 describe("ImportData Component", () =>{
     beforeEach(()=>{
-        globalThis.fetch = vi.fn();
+        uploadResponse = undefined;
+        globalThis.fetch = vi.fn((url) =>
+            String(url).includes("/api/admin/last-updated")
+                ? Promise.resolve(Response.json([]))
+                : Promise.resolve(uploadResponse)
+        );
     });
     it("renders the form correctly", () => {
         render(<ImportData/>);
@@ -22,7 +32,7 @@ describe("ImportData Component", () =>{
         expect(screen.getByText(/✖ Choose an agency/i)).toBeInTheDocument();
     });
     it("shows a success message and record count on valid upload", async() => {
-    globalThis.fetch.mockResolvedValueOnce({
+    mockUpload({
         ok:true,
         json: async () => ({ valid: true, fareSnapshotComplete: true, recordCounts: { "stops.txt": 10, "routes.txt": 5 } }),
     });
@@ -37,7 +47,7 @@ describe("ImportData Component", () =>{
     expect(screen.queryByText("This file has no fare data, so fares were not changed.")).not.toBeInTheDocument();
 });
 it("confirms schedule staging and warns when the upload has no usable fares", async () => {
-    globalThis.fetch.mockResolvedValueOnce(Response.json({
+    mockUpload(Response.json({
         recordsImported: 15, status: "pending_review", fareSnapshotComplete: false,
     }));
     render(<ImportData/>);
@@ -51,7 +61,7 @@ it("confirms schedule staging and warns when the upload has no usable fares", as
     expect(screen.queryByText(/changes are waiting in Review Updates/)).not.toBeInTheDocument();
 });
 it("shows the specific error message if the API rejects the file", async() => {
-    globalThis.fetch.mockResolvedValueOnce({
+    mockUpload({
         ok: false,
         json: async() => ({code: "AGENCY_MISMATCH"}),
     });

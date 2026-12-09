@@ -1,9 +1,11 @@
 // Import Data screen (story A3 - Upload GTFS File)
 // Task #12: agency dropdown, file picker and Upload button
 // Task #11: upload error messages
+// Task #258: last-updated date table under the upload form (See Last-Updated Date story)
 
 import { useState } from 'react'
 import NoFareDataNotice from './NoFareDataNotice.jsx'
+import AgencyLastUpdated from './AgencyLastUpdated.jsx'
 import './ImportData.css'
 
 const AGENCIES = [
@@ -134,6 +136,8 @@ export default function ImportData({ onOpenReview }) {
           )}
         </>
       )}
+
+      <AgencyLastUpdated />
     </div>
   )
 }
