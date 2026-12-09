@@ -31,7 +31,7 @@ function isPastDepartureTime(time) {
 const ADULT_WITHOUT_CATEGORY_ID = { category_id: '', category_name: 'Adult' }
 
 // A rider who is not a guest starts with the category saved on the Rider Profile screen.
-export default function TripSearch({ isGuest = false }) {
+export default function TripSearch({ isGuest = false, authToken = '' }) {
   // The chosen starting point is kept here so the Search button (R15) can use it.
   const [startingPoint, setStartingPoint] = useState(null)
   // The chosen destination is kept here for the "To" field (#63).
@@ -220,6 +220,9 @@ export default function TripSearch({ isGuest = false }) {
       ) : selectedRoute ? (
         <RouteDetails
           route={selectedRoute}
+          startPoint={startingPoint}
+          endPoint={destinationPoint}
+          authToken={authToken}
           onBack={() => setSelectedRoute(null)}
         />
       ) : (

@@ -1,6 +1,9 @@
-
+import { useState } from 'react';
 import formatTravelTime from './formatTravelTime.js';
 import './FareBreakdown.css';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+const AUTH_TOKEN_KEY = 'fairfare_auth_token';
 
 // Display the total fare.
 function formatFare(totalFare) {
@@ -109,7 +112,17 @@ function RideDetails({
 }
 
 // Main Route Details screen.
-export default function RouteDetails({ route, onBack }) {
+export default function RouteDetails({
+  route,
+  onBack,
+  startPoint = null,
+  endPoint = null,
+  authToken = '',
+}) {
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
+  const [saveError, setSaveError] = useState('');
+
   if (!route) return null;
 
   const hasMiddleRide = Boolean(
@@ -132,6 +145,70 @@ export default function RouteDetails({ route, onBack }) {
   const firstTransferStop =
     route.transfer_stop_1 || route.transfer_stop;
 
+  async function handleSaveRoute() {
+    setSaveError('');
+    setSaveMessage('');
+
+    const token = authToken || localStorage.getItem(AUTH_TOKEN_KEY);
+    if (!token) {
+      setSaveError('Log in to save routes');
+      return;
+    }
+
+    const startLat = startPoint?.lat ?? route.start_lat;
+    const startLon = startPoint?.lon ?? route.start_lon;
+    const endLat = endPoint?.lat ?? route.end_lat;
+    const endLon = endPoint?.lon ?? route.end_lon;
+    const startName =
+      startPoint?.name || startPoint?.stop_name || route.start_stop_name || '';
+    const endName =
+      endPoint?.name || endPoint?.stop_name || route.end_stop_name || '';
+
+    if (
+      startLat === undefined ||
+      startLat === null ||
+      startLon === undefined ||
+      startLon === null ||
+      endLat === undefined ||
+      endLat === null ||
+      endLon === undefined ||
+      endLon === null
+    ) {
+      setSaveError('Route coordinates are missing.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const response = await fetch(`${API_URL}/api/favorites`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          start_name: startName,
+          start_lat: startLat,
+          start_lon: startLon,
+          end_name: endName,
+          end_lat: endLat,
+          end_lon: endLon,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || data.message || 'Could not save route.');
+      }
+
+      setSaveMessage('Route saved');
+    } catch (err) {
+      setSaveError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <section className="route-details fare-breakdown">
       <h2>Route Details</h2>
@@ -152,6 +229,28 @@ export default function RouteDetails({ route, onBack }) {
       <p>
         <strong>Total fare:</strong> {formatFare(route.total_fare)}
       </p>
+
+      <div className="row-actions">
+        <button
+          type="button"
+          onClick={handleSaveRoute}
+          disabled={saving}
+        >
+          {saving ? 'Saving...' : 'Save route'}
+        </button>
+      </div>
+
+      {saveMessage && (
+        <p className="status-message" role="status">
+          {saveMessage}
+        </p>
+      )}
+
+      {saveError && (
+        <p role="alert">
+          {saveError}
+        </p>
+      )}
 
       {/* First ride */}
       <RideDetails
