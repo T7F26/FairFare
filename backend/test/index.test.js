@@ -493,3 +493,43 @@ for (const failAt of ["UPDATE", "INSERT"]) {
     ]);
   });
 }
+
+test("GET /api/admin/agencies returns all six agencies - Issue #259", async (t) => {
+  const agencyIds = [
+    "ttc",
+    "miway",
+    "gotransit",
+    "brampton",
+    "yrt",
+    "durham"
+  ];
+
+  const rows = agencyIds.map((id, index) => ({
+    agency_id: id,
+    agency_name: id,
+    last_updated: index === 0
+      ? "2026-12-08T12:00:00.000Z"
+      : null
+  }));
+
+  t.mock.method(pool, "query", async () => ({ rows }));
+
+  const response = await request(app).get("/api/admin/agencies");
+
+  assert.strictEqual(response.status, 200);
+  assert.strictEqual(response.body.length, 6);
+
+  assert.deepStrictEqual(
+    response.body.map(a => a.agency_id),
+    agencyIds
+  );
+
+  assert.strictEqual(
+    response.body[0].last_updated,
+    "2026-12-08T12:00:00.000Z"
+  );
+
+  for (const agency of response.body.slice(1)) {
+    assert.strictEqual(agency.last_updated, null);
+  }
+});
