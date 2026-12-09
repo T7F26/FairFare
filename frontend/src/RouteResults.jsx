@@ -35,6 +35,7 @@ function formatTransferLabel(transferCount) {
 
 export default function RouteResults({
   routes = [],
+  taxiEstimate = null,
   onSelectRoute,
   onShowFareBreakdown,
   sortBy: controlledSortBy,
@@ -93,6 +94,13 @@ export default function RouteResults({
       return fareA - fareB;
     }
   });
+
+  const hasTaxiEstimate =
+    taxiEstimate &&
+    taxiEstimate.low !== undefined &&
+    taxiEstimate.low !== null &&
+    taxiEstimate.high !== undefined &&
+    taxiEstimate.high !== null;
 
   return (
     <section className="route-results">
@@ -244,6 +252,15 @@ export default function RouteResults({
               );
             })}
           </div>
+
+          {hasTaxiEstimate && (
+            <div className="route-card taxi-estimate-card">
+              <p className="taxi-estimate-range">
+                Taxi estimate: ${taxiEstimate.low} – ${taxiEstimate.high}
+              </p>
+              <p className="taxi-estimate-note">Estimate - not a live price</p>
+            </div>
+          )}
         </>
       )}
     </section>
