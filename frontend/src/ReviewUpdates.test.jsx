@@ -180,8 +180,15 @@ describe('Review Updates before approval', () => {
 
   it('returns to Import Data from the Review Updates screen', async () => {
     const user = userEvent.setup()
-    // The app opens on the Main Screen (#50), which loads nothing, so only Review Updates' load is mocked.
-    fetchMock.mockResolvedValueOnce(noPendingImportResponse())
+    // The app opens on the Main Screen (#50). Import Data loads the last-updated dates (#258)
+    // and Review Updates loads the pending import, so each gets its own answer.
+    fetchMock.mockImplementation((url) =>
+      Promise.resolve(
+        String(url).includes('/api/admin/agencies')
+          ? Response.json([])
+          : noPendingImportResponse()
+      )
+    )
     render(<App />)
 
     await user.click(screen.getByRole('button', { name: 'Admin' }))

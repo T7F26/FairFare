@@ -287,6 +287,8 @@ export default function ReviewUpdates({ onBackToImport }) {
           await loadChanges()
         } else if (response.ok && data?.status === 'published') {
           setPublishFeedback({ outcome: 'schedule-published' })
+          // Tell Import Data to reload its last-updated dates (#258).
+          window.dispatchEvent(new Event('fairfare:fares-published'))
           await loadChanges()
         } else {
           setPublishFeedback({ outcome: 'schedule-failed' })
@@ -306,6 +308,8 @@ export default function ReviewUpdates({ onBackToImport }) {
         count: data?.published_count ?? 0,
         rejectedCount,
       })
+      // Tell Import Data to reload its last-updated dates (#258).
+      window.dispatchEvent(new Event('fairfare:fares-published'))
       await loadChanges()
     } catch {
       setPublishFeedback({ outcome: canPublishSchedule ? 'schedule-failed' : 'failed' })

@@ -48,3 +48,28 @@
 .import-data .error {
   border-style: dashed;
 }
+
+/* Last-updated date table (See Last-Updated Date story, task #258). Uses the existing colours. */
+.import-data .last-updated {
+  margin-top: 24px;
+}
+
+.import-data .last-updated h3 {
+  margin: 0 0 8px;
+}
+
+.import-data .last-updated-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.import-data .last-updated-table th,
+.import-data .last-updated-table td {
+  border: 1px solid #333;
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.import-data .last-updated-table th {
+  font-weight: bold;
+}
