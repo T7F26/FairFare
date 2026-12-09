@@ -553,8 +553,8 @@ app.post("/api/favorites", auth.authenticate, async(req,res) =>{
     }
     const check = await pool.query(`SELECT journey_id FROM favorites 
     WHERE user_id = $1 
-    AND start_lat = $2 AND start_lon = $3 
-    AND end_lat = $4 AND end_lon = $5`,[req.user.user_id, start_lat, start_lon, end_lat, end_lon]);
+    AND start_lat = ROUND($2::numeric, 6) AND start_lon = ROUND($3::numeric, 6)
+    AND end_lat = ROUND($4::numeric, 6) AND end_lon = ROUND($5::numeric,6)`,[req.user.user_id, start_lat, start_lon, end_lat, end_lon]);
     if(check.rows.length>0){
       return res.status(409).json({error: "This route is already saved"});
     }
