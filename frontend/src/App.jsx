@@ -1,4 +1,5 @@
 import FareTests from './FareTests.jsx'
+import { getAuthMessage } from './saveRouteMessages.js'
 import GuestSavedRoutes from './GuestSavedRoutes.jsx'
 import { useState } from 'react'
 import ImportData from './ImportData.jsx'
@@ -49,6 +50,11 @@ function App() {
     event.preventDefault()
     setAuthError('')
     setAuthStatus('')
+    const emptyMessage = getAuthMessage(null, loginEmail, loginPassword, 'login')
+    if (emptyMessage) {
+      setAuthError(emptyMessage)
+      return
+    }
     setAuthSubmitting(true)
     try {
       const response = await fetch(`${API_URL}/api/auth/login`, {
@@ -58,7 +64,11 @@ function App() {
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
-        throw new Error(data.error || data.message || 'Log in failed.')
+        throw new Error(
+          getAuthMessage(response.status, loginEmail, loginPassword, 'login') ||
+            data.error ||
+            'Log in failed.'
+        )
       }
       saveSession(data.token, data.email || loginEmail.trim())
       setLoginPassword('')
@@ -76,7 +86,7 @@ function App() {
     setAuthStatus('')
     const trimmedEmail = loginEmail.trim()
     if (!trimmedEmail || !loginPassword) {
-      setAuthError('Email and password are required.')
+      setAuthError(getAuthMessage(null, loginEmail, loginPassword, 'signup'))
       return
     }
     setAuthSubmitting(true)
@@ -88,7 +98,11 @@ function App() {
       })
       const signupData = await signupRes.json().catch(() => ({}))
       if (!signupRes.ok) {
-        throw new Error(signupData.error || signupData.message || 'Sign up failed.')
+        throw new Error(
+          getAuthMessage(signupRes.status, loginEmail, loginPassword, 'signup') ||
+            signupData.error ||
+            'Sign up failed.'
+        )
       }
 
       const loginRes = await fetch(`${API_URL}/api/auth/login`, {
