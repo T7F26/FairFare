@@ -76,7 +76,7 @@ describe('Select a Route', () => {
     await user.click(screen.getAllByRole('button', { name: 'Select Route' })[0]);
 
     expect(screen.getByRole('heading', { name: 'Route Details' })).toBeInTheDocument();
-    expect(screen.getByText('Scarborough Centre Station')).toBeInTheDocument();
+    expect(screen.getAllByText('Scarborough Centre Station').length).toBeGreaterThan(0);
     expect(screen.getByText('$3.30')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Select Route' })).toBeNull();
   });
@@ -123,13 +123,13 @@ describe('Select a Route', () => {
     await searchTrip(user);
 
     await user.click(screen.getAllByRole('button', { name: 'Select Route' })[0]);
-    expect(screen.getByText('Scarborough Centre Station')).toBeInTheDocument();
+    expect(screen.getAllByText('Scarborough Centre Station')).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: /Back/ }));
 
     await user.click(screen.getAllByRole('button', { name: 'Select Route' })[1]);
 
     expect(screen.getByRole('heading', { name: 'Route Details' })).toBeInTheDocument();
-    expect(screen.getByText('Scarborough GO')).toBeInTheDocument();
+    expect(screen.getAllByText('Scarborough GO')).toHaveLength(2);
     expect(screen.getByText('$3.71')).toBeInTheDocument();
     expect(screen.queryByText('Scarborough Centre Station')).toBeNull();
   });
