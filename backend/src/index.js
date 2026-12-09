@@ -15,6 +15,7 @@ const gtfsImport = require("./gtfsImport");
 const fareChanges = require("./fareChanges");
 const riderCategories = require("./riderCategories");
 const { attachRouteFares, compareRoutesByLowestFare, markCheapestRoutes } = require("./routeFare");
+const { estimateTaxiFare } = require("./taxiEstimate");
 const fareTestRunner = require("./fareTestRunner");
 
 // Use one Toronto clock for the search date and time, including at midnight.
@@ -604,7 +605,8 @@ app.post("/api/search/routes", async (req, res) => {
       routesWithFares.sort(compareRoutesByLowestFare);
     }
     return res.status(200).json({
-      routes: routesWithFares
+      routes: routesWithFares,
+      taxi_estimate: estimateTaxiFare(parsedStartLat, parsedStartLon, parsedEndLat, parsedEndLon)
     });
   } catch (error) {
     console.error("Route search failed: ", error);
