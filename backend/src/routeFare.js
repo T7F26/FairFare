@@ -33,6 +33,16 @@ function pickAdultPrestoFare(rows) {
   return Number.isFinite(price) ? price : null;
 }
 
+function getVehicleType(routeType){
+  switch(Number(routeType)){
+    case 0: return 'Streetcar';
+    case 1: return 'Subway train';
+    case 2: return 'Train';
+    case 3: return 'Bus';
+    default: return 'Unknown';
+  }
+}
+
 function applyDiscount(price, discountPercentage) {
   if (!discountPercentage) return price;
   const discounted = price * (1 - discountPercentage / 100);
@@ -294,6 +304,9 @@ async function attachRouteFares(routes, options = {}) {
     return {
       ...route,
       transfer_count,
+      type_1: getVehicleType(route.route_type_1),
+      type_mid: route.route_type_mid != null ? getVehicleType(route.route_type_mid) : null,
+      type_2: route.route_type_2 != null ? getVehicleType(route.route_type_2) : null,
       travel_time_minutes: calculateTripTravelTimeMinutes(route),
       fare_breakdown: breakdown,
       total_fare: discounted.total,

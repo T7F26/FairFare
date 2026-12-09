@@ -462,3 +462,25 @@ test("sorts by fewest transfers, then by lowest fare as a tie-breaker", async (t
   assert.strictEqual(response.body.routes[3].transfer_count, 2);
   assert.strictEqual(response.body.routes[3].total_fare, 6.40);
 });
+test("sends vehicle types (Bus/Train) for each leg", async (t) => {
+  const multiRoute = {
+    agency_1: "ttc", route_1: "16", route_type_1: 3, 
+    depart_1: "08:00:00", arrive_1: "08:20:00",
+    agency_2: "gotransit", route_2: "LW", route_type_2: 2, 
+    depart_2: "08:30:00", arrive_2: "09:00:00",
+    start_stop_name: "Scarborough Centre",
+    end_stop_name: "Union Station",
+    transfer_stop: "Union Station",
+    total_fare: null, fare_breakdown: []
+  };
+
+  const fares = [
+    { fare_id: "ttc_adult", agency_id: "ttc", price: "3.30", payment_method: 0 },
+    { fare_id: "go_adult", agency_id: "gotransit", price: "6.40", payment_method: 0 },
+  ];
+  mockSearchWithFares(t, [multiRoute], fares);
+  const response = await request(app).post(SEARCH_URL).send(validSearch);
+  assert.strictEqual(response.status, 200);
+  assert.strictEqual(response.body.routes[0].type_1, "Bus");
+  assert.strictEqual(response.body.routes[0].type_2, "Train");
+});

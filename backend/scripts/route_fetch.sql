@@ -10,10 +10,10 @@ create or replace function find_routes(
     include_two_transfers boolean default true
 )
 returns table(
-    agency_1 varchar, route_1 varchar, depart_1 varchar, arrive_1 varchar,
-    agency_2 varchar, route_2 varchar, depart_2 varchar, arrive_2 varchar,
-    transfer_stop varchar, start_stop_name varchar, end_stop_name varchar,
-    agency_mid varchar, route_mid varchar, depart_mid varchar, arrive_mid varchar,
+    agency_1 varchar, route_1 varchar,route_type_1 integer, depart_1 varchar, arrive_1 varchar, 
+    agency_2 varchar, route_2 varchar,route_type_2 integer, depart_2 varchar, arrive_2 varchar, 
+    transfer_stop varchar, start_stop_name varchar, end_stop_name varchar, 
+    agency_mid varchar, route_mid varchar,route_type_mid integer, depart_mid varchar, arrive_mid varchar, 
     -- Each transfer stop on its own, so Route Details can show each one between its rides.
     transfer_stop_1 varchar, transfer_stop_2 varchar
 ) as $$
@@ -101,10 +101,12 @@ begin
         select
             r.agency_id::varchar as agency_1,
             r.route_short_name::varchar as route_1,
+            r.route_type::integer as route_type_1,
             st1.departure_time::varchar as depart_1,
             st2.arrival_time::varchar as arrive_1,
             null::varchar as agency_2,
             null::varchar as route_2,
+            null::integer as route_type_2,
             null::varchar as depart_2,
             null::varchar as arrive_2,
             null::varchar as transfer_stop,
@@ -112,6 +114,7 @@ begin
             es.stop_name::varchar as end_stop_name,
             null::varchar as agency_mid,
             null::varchar as route_mid,
+            null::integer as route_type_mid,
             null::varchar as depart_mid,
             null::varchar as arrive_mid,
             null::varchar as transfer_stop_1,
@@ -143,6 +146,7 @@ begin
             t1.route_id as route_1_id,
             r1.agency_id as agency_1,
             r1.route_short_name as route_1,
+            r1.route_type as route_type_1,
             ss.stop_name as start_stop_name,
             st_a1.departure_time as depart_1,
             st_a2.arrival_time as arrive_1,
@@ -178,10 +182,12 @@ begin
         select
             l1.agency_1::varchar as agency_1,
             l1.route_1::varchar as route_1,
+            l1.route_type_1::integer as route_type_1,
             l1.depart_1::varchar as depart_1,
             l1.arrive_1::varchar as arrive_1,
             r2.agency_id::varchar as agency_2,
             r2.route_short_name::varchar as route_2,
+            r2.route_type::integer as route_type_2,
             st_b1.departure_time::varchar as depart_2,
             st_b2.arrival_time::varchar as arrive_2,
             l1.transfer_stop_name::varchar as transfer_stop,
@@ -189,6 +195,7 @@ begin
             es.stop_name::varchar as end_stop_name,
             null::varchar as agency_mid,
             null::varchar as route_mid,
+            null::integer as route_type_mid,
             null::varchar as depart_mid,
             null::varchar as arrive_mid,
             l1.transfer_stop_name::varchar as transfer_stop_1,
@@ -219,6 +226,7 @@ begin
         select
             l1.agency_1,
             l1.route_1,
+            l1.route_type_1,
             l1.route_1_id,
             l1.depart_1,
             l1.arrive_1,
@@ -227,6 +235,7 @@ begin
             l1.dep1_sec,
             r2.agency_id as agency_2,
             r2.route_short_name as route_2,
+            r2.route_type as route_type_2,
             t2.route_id as route_2_id,
             st_b1.departure_time as depart_2,
             st_b2.arrival_time as arrive_2,
@@ -268,10 +277,12 @@ begin
         select
             l2.agency_1::varchar as agency_1,
             l2.route_1::varchar as route_1,
+            l2.route_type_1::integer as route_type_1,
             l2.depart_1::varchar as depart_1,
             l2.arrive_1::varchar as arrive_1,
             r3.agency_id::varchar as agency_2,
             r3.route_short_name::varchar as route_2,
+            r3.route_type::integer as route_type_2,
             st_c1.departure_time::varchar as depart_2,
             st_c2.arrival_time::varchar as arrive_2,
             (l2.transfer_1_name || ' -> ' || l2.transfer_2_name)::varchar as transfer_stop,
@@ -279,6 +290,7 @@ begin
             es.stop_name::varchar as end_stop_name,
             l2.agency_2::varchar as agency_mid,
             l2.route_2::varchar as route_mid,
+            l2.route_type_2::integer as route_type_mid,
             l2.depart_2::varchar as depart_mid,
             l2.arrive_2::varchar as arrive_mid,
             l2.transfer_1_name::varchar as transfer_stop_1,
@@ -306,26 +318,26 @@ begin
         limit 3
     )
     select
-        agency_1, route_1, depart_1, arrive_1,
-        agency_2, route_2, depart_2, arrive_2,
+        agency_1, route_1, route_type_1, depart_1, arrive_1,
+        agency_2, route_2, route_type_2, depart_2, arrive_2,
         transfer_stop, start_stop_name, end_stop_name,
-        agency_mid, route_mid, depart_mid, arrive_mid,
+        agency_mid, route_mid, route_type_mid, depart_mid, arrive_mid,
         transfer_stop_1, transfer_stop_2
     from direct_routes
     union all
     select
-        agency_1, route_1, depart_1, arrive_1,
-        agency_2, route_2, depart_2, arrive_2,
+        agency_1, route_1, route_type_1, depart_1, arrive_1,
+        agency_2, route_2, route_type_2, depart_2, arrive_2,
         transfer_stop, start_stop_name, end_stop_name,
-        agency_mid, route_mid, depart_mid, arrive_mid,
+        agency_mid, route_mid, route_type_mid, depart_mid, arrive_mid,
         transfer_stop_1, transfer_stop_2
     from transfer_routes
     union all
     select
-        agency_1, route_1, depart_1, arrive_1,
-        agency_2, route_2, depart_2, arrive_2,
+        agency_1, route_1, route_type_1, depart_1, arrive_1,
+        agency_2, route_2, route_type_2, depart_2, arrive_2,
         transfer_stop, start_stop_name, end_stop_name,
-        agency_mid, route_mid, depart_mid, arrive_mid,
+        agency_mid, route_mid, route_type_mid, depart_mid, arrive_mid,
         transfer_stop_1, transfer_stop_2
     from two_transfer_routes;
 end;
