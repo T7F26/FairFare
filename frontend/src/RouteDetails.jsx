@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import formatTravelTime from './formatTravelTime.js';
+import { getSaveRouteMessage } from './saveRouteMessages.js';
 import './FareBreakdown.css';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
@@ -151,7 +152,7 @@ export default function RouteDetails({
 
     const token = authToken || localStorage.getItem(AUTH_TOKEN_KEY);
     if (!token) {
-      setSaveError('Log in to save routes');
+      setSaveError(getSaveRouteMessage(null, false));
       return;
     }
 
@@ -197,11 +198,12 @@ export default function RouteDetails({
       });
 
       const data = await response.json().catch(() => ({}));
+      const message = getSaveRouteMessage(response.status);
       if (!response.ok) {
-        throw new Error(data.error || data.message || 'Could not save route.');
+        throw new Error(response.status === 409 || response.status === 401 ? message : data.error || message);
       }
 
-      setSaveMessage('Route saved');
+      setSaveMessage(message);
     } catch (err) {
       setSaveError(err.message);
     } finally {
