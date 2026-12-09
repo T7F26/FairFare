@@ -7,6 +7,7 @@ import MainScreen from './MainScreen.jsx'
 import ReviewUpdates from './ReviewUpdates.jsx'
 import RiderCategories from './RiderCategories.jsx'
 import RiderProfile from './RiderProfile.jsx'
+import SavedRoutes from './SavedRoutes.jsx'
 import TripSearch from './TripSearch.jsx'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -141,7 +142,8 @@ function App() {
       // Clear local session even if the network request fails.
     } finally {
       clearSession()
-      if (view === 'login') {
+      // Saved Routes needs a login, so leave it when logging out.
+      if (view === 'login' || view === 'saved') {
         setView('main')
       }
     }
@@ -169,6 +171,12 @@ function App() {
       <MenuButton current={view === 'admin'} onClick={() => setView('admin')}>
         Admin
       </MenuButton>
+      {/* Saved Routes is only for logged-in riders (See Saved Routes story, #312). */}
+      {isLoggedIn && (
+        <MenuButton current={view === 'saved'} onClick={() => setView('saved')}>
+          Saved Routes
+        </MenuButton>
+      )}
       {isLoggedIn ? (
         <button type="button" onClick={handleLogout}>
           Log out
@@ -270,6 +278,23 @@ function App() {
             setView('rider')
           }}
         />
+      </>
+    )
+  }
+
+  // Saved Routes screen (See Saved Routes story)
+  if (view === 'saved') {
+    return (
+      <>
+        {menu}
+        {isLoggedIn ? (
+          <SavedRoutes authToken={authToken} />
+        ) : (
+          <section className="saved-routes">
+            <h1>Saved Routes</h1>
+            <p className="saved-routes-note">Log in to see your saved routes.</p>
+          </section>
+        )}
       </>
     )
   }

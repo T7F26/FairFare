@@ -1,0 +1,58 @@
+/* Saved Routes screen (See Saved Routes story). Uses only the shared colour scheme from theme.css. */
+#root .saved-routes {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto 24px;
+  padding: 24px 28px;
+  box-sizing: border-box;
+  background: var(--ff-card);
+  color: var(--ff-text);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  box-shadow: var(--ff-shadow);
+}
+
+#root .saved-routes-note,
+#root .saved-routes-empty,
+#root .saved-route-date {
+  color: var(--ff-muted);
+}
+
+#root .saved-routes-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#root .saved-route-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+}
+
+#root .saved-route-card h3 {
+  margin: 0 0 4px;
+}
+
+#root .saved-route-date {
+  margin: 0;
+}
+
+/* Room for the "Search again" and "Delete" buttons added by the next stories */
+#root .saved-route-actions {
+  display: flex;
+  gap: 8px;
+  min-width: 220px;
+  justify-content: flex-end;
+}
+
+/* Keep the trip and "Saved on" lined up on the left of each card */
+#root .saved-route-info {
+  flex: 1;
+  text-align: left;
+}
