@@ -484,3 +484,116 @@ test("sends vehicle types (Bus/Train) for each leg", async (t) => {
   assert.strictEqual(response.body.routes[0].type_1, "Bus");
   assert.strictEqual(response.body.routes[0].type_2, "Train");
 });
+
+test("sends vehicle types for all three rides including the middle ride #191", async (t) => {
+  const route = {
+    agency_1: "ttc",
+    route_1: "939",
+    route_type_1: 3,
+    depart_1: "08:00:00",
+    arrive_1: "08:20:00",
+
+    agency_mid: "miway",
+    route_mid: "26",
+    route_type_mid: 3,
+    depart_mid: "08:30:00",
+    arrive_mid: "08:50:00",
+
+    agency_2: "gotransit",
+    route_2: "LW",
+    route_type_2: 2,
+    depart_2: "09:00:00",
+    arrive_2: "09:30:00",
+
+    start_stop_name: "Scarborough Centre",
+    end_stop_name: "Union Station",
+    transfer_stop_1: "Square One",
+    transfer_stop_2: "Port Credit GO"
+  };
+
+  const fares = [
+    { fare_id: "ttc_adult", agency_id: "ttc", price: "3.30", payment_method: 0 },
+    { fare_id: "go_adult", agency_id: "gotransit", price: "6.40", payment_method: 0 }
+  ];
+
+  mockSearchWithFares(t, [route], fares);
+
+  const response = await request(app)
+    .post(SEARCH_URL)
+    .send(validSearch);
+
+  assert.strictEqual(response.status, 200);
+
+  const result = response.body.routes[0];
+
+  assert.strictEqual(result.type_1, "Bus");
+  assert.strictEqual(result.type_mid, "Bus");
+  assert.strictEqual(result.type_2, "Train");
+
+  assert.strictEqual(result.route_1, "939");
+  assert.strictEqual(result.route_mid, "26");
+  assert.strictEqual(result.route_2, "LW");
+});
+
+test("converts Streetcar and Subway train and handles unknown vehicle types #191", async (t) => {
+  const routes = [
+    {
+      agency_1: "ttc",
+      route_1: "510",
+      route_type_1: 0,
+      depart_1: "08:00:00",
+      arrive_1: "08:20:00",
+      start_stop_name: "Spadina",
+      end_stop_name: "Union Station"
+    },
+    {
+      agency_1: "ttc",
+      route_1: "1",
+      route_type_1: 1,
+      depart_1: "08:30:00",
+      arrive_1: "08:50:00",
+      start_stop_name: "Finch",
+      end_stop_name: "Union Station"
+    },
+    {
+      agency_1: "ttc",
+      route_1: "999",
+      route_type_1: 99,
+      depart_1: "09:00:00",
+      arrive_1: "09:20:00",
+      start_stop_name: "Unknown Stop",
+      end_stop_name: "Union Station"
+    }
+  ];
+
+  const fares = [
+    { fare_id: "ttc_adult", agency_id: "ttc", price: "3.30", payment_method: 0 }
+  ];
+
+  mockSearchWithFares(t, routes, fares);
+
+  const response = await request(app)
+    .post(SEARCH_URL)
+    .send(validSearch);
+
+  assert.strictEqual(response.status, 200);
+
+  const results = response.body.routes;
+
+  assert.strictEqual(results.length, 3);
+
+  assert.strictEqual(
+    results.find((route) => route.route_1 === "510").type_1,
+    "Streetcar"
+  );
+
+  assert.strictEqual(
+    results.find((route) => route.route_1 === "1").type_1,
+    "Subway train"
+  );
+
+  assert.strictEqual(
+    results.find((route) => route.route_1 === "999").type_1,
+    "Unknown"
+  );
+});
