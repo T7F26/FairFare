@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { buildAgencyDates, formatLastUpdated, isOutOfDate } from './lastUpdated.js'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
-export const LAST_UPDATED_URL = `${API_URL}/api/admin/last-updated`
+export const LAST_UPDATED_URL = `${API_URL}/api/admin/agencies`
 
 // Review Updates sends this event after a successful publish, so the table reloads.
 export const FARES_PUBLISHED_EVENT = 'fairfare:fares-published'

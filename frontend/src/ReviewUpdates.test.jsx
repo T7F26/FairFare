@@ -184,7 +184,7 @@ describe('Review Updates before approval', () => {
     // and Review Updates loads the pending import, so each gets its own answer.
     fetchMock.mockImplementation((url) =>
       Promise.resolve(
-        String(url).includes('/api/admin/last-updated')
+        String(url).includes('/api/admin/agencies')
           ? Response.json([])
           : noPendingImportResponse()
       )

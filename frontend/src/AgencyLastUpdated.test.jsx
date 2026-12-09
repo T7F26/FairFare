@@ -99,6 +99,23 @@ describe('Last-updated date table (#258)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it("loads the dates from GET /api/admin/agencies, in the backend's format", async () => {
+    // The same shape Ajani's route returns: agency_id, agency_name and last_updated (a timestamp or null).
+    fetchMock.mockResolvedValueOnce(
+      Response.json([
+        { agency_id: 'ttc', agency_name: 'Toronto Transit Commission', last_updated: '2026-12-02T03:15:00.000Z' },
+        { agency_id: 'yrt', agency_name: 'York Region Transit', last_updated: null },
+      ])
+    )
+    render(<AgencyLastUpdated />)
+
+    await screen.findByRole('table')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/api\/admin\/agencies$/)
+    expect(rowFor('TTC')).toHaveTextContent(/^TTC(Dec 1|Dec 2), 2026$/)
+    expect(rowFor('York Region Transit')).toHaveTextContent('Never Out of date')
+  })
+
   it('shows a message when the dates cannot be loaded', async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }))
     render(<AgencyLastUpdated />)

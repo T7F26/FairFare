@@ -13,7 +13,7 @@ describe("ImportData Component", () =>{
     beforeEach(()=>{
         uploadResponse = undefined;
         globalThis.fetch = vi.fn((url) =>
-            String(url).includes("/api/admin/last-updated")
+            String(url).includes("/api/admin/agencies")
                 ? Promise.resolve(Response.json([]))
                 : Promise.resolve(uploadResponse)
         );
