@@ -44,6 +44,7 @@ export default function TripSearch({ isGuest = false }) {
   const [invalidField, setInvalidField] = useState('')
   const [isSearching, setIsSearching] = useState(false)
   const [results, setResults] = useState([])
+  const [taxiEstimate, setTaxiEstimate] = useState(null)
   // Keep sort order across selecting a route and returning via Back (#107).
   const [sortBy, setSortBy] = useState('lowest-fare')
   // The route whose details screen is open (#107), or null to show route results.
@@ -92,6 +93,7 @@ export default function TripSearch({ isGuest = false }) {
     setInvalidField('')
     // Clear routes from an earlier search so they don't stay on screen if this one fails.
     setResults([])
+    setTaxiEstimate(null)
     setSelectedRoute(null)
     setFareBreakdownRoute(null)
     if (!startingPoint) {
@@ -139,6 +141,7 @@ export default function TripSearch({ isGuest = false }) {
         throw new Error(data.message || 'Search failed')
       }
       setResults(data.routes)
+      setTaxiEstimate(data.taxi_estimate ?? null)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -223,6 +226,7 @@ export default function TripSearch({ isGuest = false }) {
         results.length > 0 && (
           <RouteResults
             routes={results}
+            taxiEstimate={taxiEstimate}
             sortBy={sortBy}
             onSortChange={setSortBy}
             onSelectRoute={setSelectedRoute}
