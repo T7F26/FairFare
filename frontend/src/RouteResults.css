@@ -57,6 +57,7 @@
   outline-offset: 3px;
 }
 
+/* Total fare on each route option (See Total Fare story, task #74) */
 .route-card-header {
   display: flex;
   justify-content: space-between;
@@ -72,6 +73,7 @@
   white-space: nowrap;
 }
 
+/* Travel time beside the total fare (See Travel Time story) */
 .route-summary {
   display: flex;
   align-items: baseline;
@@ -84,6 +86,7 @@
   white-space: nowrap;
 }
 
+/* Agency labels in the order they are used (See Agencies Used story, task #96) */
 .agency-labels {
   display: flex;
   flex-wrap: wrap;
@@ -116,6 +119,7 @@
   border-radius: 4px;
 }
 
+/* "Cheapest" label beside the route name (Cheapest Route Marked story) */
 .route-title-row {
   display: flex;
   align-items: center;

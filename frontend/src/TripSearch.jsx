@@ -1,3 +1,9 @@
+// Trip Search screen (story R11 - Enter Starting Point & story R12 - Enter Destination)
+// Task #57: "From" field on Trip Search.
+// Task #63: "To" field on Trip Search reusing StartingPointInput.
+// Task #418: Rider category dropdown on Trip Search.
+// Task #79: Fare Breakdown screen for a chosen route (See Fare per Agency story).
+
 import { useEffect, useState } from 'react'
 import StartingPointInput from './StartingPointInput.jsx'
 import { getSavedCategoryId, getSavedPaymentMethod } from './riderProfile.js'
@@ -17,24 +23,33 @@ const TORONTO_DEPARTURE_CLOCK = new Intl.DateTimeFormat('en-GB', {
 })
 
 function isPastDepartureTime(time) {
+  // Compare minutes because the picker does not select seconds.
   return time !== '' && time < TORONTO_DEPARTURE_CLOCK.format(new Date())
 }
 
+// An empty ID uses the backend's Adult fare when categories are unavailable.
 const ADULT_WITHOUT_CATEGORY_ID = { category_id: '', category_name: 'Adult' }
 
+// A rider who is not a guest starts with the category saved on the Rider Profile screen.
 export default function TripSearch({ isGuest = false }) {
+  // The chosen starting point is kept here so the Search button (R15) can use it.
   const [startingPoint, setStartingPoint] = useState(null)
+  // The chosen destination is kept here for the "To" field (#63).
   const [destinationPoint, setDestinationPoint] = useState(null)
   const [departureTime, setDepartureTime] = useState('')
   const [riderCategories, setRiderCategories] = useState([ADULT_WITHOUT_CATEGORY_ID])
   const [selectedCategoryId, setSelectedCategoryId] = useState('')
   const [error, setError] = useState('')
+  // Which field is empty after Search is clicked ('from' or 'to'), so it can be highlighted.
   const [invalidField, setInvalidField] = useState('')
   const [isSearching, setIsSearching] = useState(false)
   const [results, setResults] = useState([])
   const [taxiEstimate, setTaxiEstimate] = useState(null)
+  // Keep sort order across selecting a route and returning via Back (#107).
   const [sortBy, setSortBy] = useState('lowest-fare')
+  // The route whose details screen is open (#107), or null to show route results.
   const [selectedRoute, setSelectedRoute] = useState(null)
+  // The route whose fare breakdown is open (#79), or null to show the route list.
   const [fareBreakdownRoute, setFareBreakdownRoute] = useState(null)
 
   useEffect(() => {
@@ -55,7 +70,9 @@ export default function TripSearch({ isGuest = false }) {
           setSelectedCategoryId(String(saved ? saved.category_id : adult?.category_id ?? ''))
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        // Keep the Adult fare available if the endpoint is unavailable.
+      })
 
     return () => {
       isCurrent = false
@@ -74,6 +91,7 @@ export default function TripSearch({ isGuest = false }) {
     event.preventDefault()
     setError('')
     setInvalidField('')
+    // Clear routes from an earlier search so they don't stay on screen if this one fails.
     setResults([])
     setTaxiEstimate(null)
     setSelectedRoute(null)
@@ -109,6 +127,7 @@ export default function TripSearch({ isGuest = false }) {
           end_lat: destinationPoint.lat,
           end_lon: destinationPoint.lon,
           ...(selectedDepartureTime ? { departure_time: selectedDepartureTime } : {}),
+          // Guests always pay as PRESTO tap; riders use the method saved on their Rider Profile.
           payment_method: isGuest ? 'presto' : getSavedPaymentMethod(),
           ...(Number.isInteger(parsedCategoryId) && parsedCategoryId > 0
             ? { category_id: parsedCategoryId }
@@ -134,6 +153,7 @@ export default function TripSearch({ isGuest = false }) {
     <div className="trip-search">
       <h2>Find your trip</h2>
 
+      {/* A partially cleared time input can have an empty value and fail native validation. */}
       <form onSubmit={handleSearch} noValidate>
         <StartingPointInput
           invalid={invalidField === 'from'}
