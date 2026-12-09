@@ -4,6 +4,8 @@
 // Load environment variables before the database connection
 require("dotenv").config();
 
+const crypto = require("crypto");
+const auth = require("./auth");
 const express = require("express");
 const cors = require("cors");
 const multer = require("multer");
@@ -489,7 +491,83 @@ app.get("/api/stops/search", async (req, res) => {
     res.status(500).json({ error: "Failed to search stops" });
   }
 });
-
+app.post("/api/auth/signup", async(req,res)=>{
+  try{
+    const{email, password} =req.body;
+    if(!email || !password){
+      return res.status(400).json({error: "Email and password are required."});
+    }
+    const existing = await pool.query("SELECT user_id FROM users WHERE email = $1", [email]);
+    if(existing.rows.length > 0){
+      return res.status(409).json({error: "This email is already registered"});
+    }
+    const passwordHash = await auth.hashPassword(password);
+    const result = await pool.query(
+      `INSERT INTO users (email, username, password_hash) 
+      VALUES ($1, $1, $2) RETURNING user_id, email, username`,
+      [email, passwordHash]
+    );
+    return res.status(201).json(result.rows[0]);
+  }catch(error){
+    console.error("Signup failed:", error);
+    return res.status(500).json({error: "Could not create account."});
+  }
+});
+app.post("/api/auth/login", async(req, res) =>{
+  try{
+    const{email, password} = req.body;
+    if(!email || !password){
+      return res.status(400).json({error: "Email and password are required."});
+    }
+    const result = await pool.query("SELECT user_id, password_hash FROM users WHERE email = $1", [email]);
+    if(result.rows.length === 0){
+      return res.status(401).json({error: "Wrong email or password"});
+    }
+    const user = result.rows[0];
+    const valid = await auth.verifyPassword(password, user.password_hash);
+    if(!valid){
+      return res.status(401).json({ error: "Wrong email or password"});
+    }
+    const token = crypto.randomUUID();
+    await pool.query("INSERT INTO sessions(token, user_id) VALUES($1, $2)", [token, user.user_id]);
+    return res.status(200).json({token, user_id: user.user_id, email});
+  }catch(error){
+    console.error("Login failed:", error);
+    return res.status(500).json({error: "Could not log in."});
+  }
+});
+app.post("/api/auth/logout", auth.authenticate, async(req, res)=>{
+  try{
+    await pool.query("DELETE FROM sessions WHERE token = $1", [req.token]);
+    return res.status(204).send();
+  }catch(error){
+    console.error("Logout failed:", error);
+    return res.status(500).json({error: "Could not log out."});
+  }
+});
+app.post("/api/favorites", auth.authenticate, async(req,res) =>{
+  try{
+    const{start_name, start_lat, start_lon, end_name, end_lat, end_lon}=req.body;
+    if( !start_lat || !start_lon || !end_lat || !end_lon){
+      return res.status(400).json({error: "Missing route coordinates."});
+    }
+    const check = await pool.query(`SELECT journey_id FROM favorites 
+    WHERE user_id = $1 
+    AND start_lat = ROUND($2::numeric, 6) AND start_lon = ROUND($3::numeric, 6)
+    AND end_lat = ROUND($4::numeric, 6) AND end_lon = ROUND($5::numeric,6)`,[req.user.user_id, start_lat, start_lon, end_lat, end_lon]);
+    if(check.rows.length>0){
+      return res.status(409).json({error: "This route is already saved"});
+    }
+    const insert = await pool.query(
+      `INSERT INTO favorites (user_id, start_name, start_lat, start_lon, end_name, end_lat, end_lon)
+      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,[req.user.user_id, start_name, start_lat, start_lon, end_name, end_lat, end_lon]
+    );
+    return res.status(201).json(insert.rows[0]);
+  }catch(error){
+    console.error("Saving favorite failed:", error);
+    return res.status(500).json({error: "Could not save route."});
+  }
+});
 app.post("/api/search/routes", async (req, res) => {
   try {
     const {
