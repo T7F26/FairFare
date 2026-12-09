@@ -57,6 +57,7 @@ begin
     truncate stage_fares, stage_fare_rules;
     delete from pending_import where id = 1;
     delete from fare_change_statuses where agency_id = f_agency_id;
+    update agencies set last_published_at = NOW() where agency_id = f_agency_id;
     return coalesce(cardinality(approved_ids), 0);
 end;
 $$ language plpgsql;

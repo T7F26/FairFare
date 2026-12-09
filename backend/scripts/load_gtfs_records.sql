@@ -198,6 +198,7 @@ begin
     truncate stage_fares, stage_fare_rules;
     delete from fare_change_statuses where agency_id = pending_agency_id;
     delete from pending_import where id = 1 and import_id = expected_import_id;
+    update agencies set last_published_at = NOW() where agency_id = pending_agency_id;
     return pending_agency_id;
 end;
 $$ language plpgsql;

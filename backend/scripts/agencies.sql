@@ -14,3 +14,4 @@ INSERT INTO agencies (agency_id, agency_name, agency_url, agency_timezone) VALUE
 ('durham_region_transit', 'Durham Region Transit', 'https://www.durhamregiontransit.com', 'America/Toronto')
 
 ON CONFLICT (agency_id) DO NOTHING;
+ALTER TABLE agencies ADD COLUMN IF NOT EXISTS last_published_at TIMESTAMPTZ;
