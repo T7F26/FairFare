@@ -462,6 +462,19 @@ test("PATCH rider discount - leaves discounts unchanged when the database audit 
   assert.strictEqual(response.body.code, "DISCOUNT_AUDIT_UNAVAILABLE");
   assert.deepStrictEqual(calls, [...discountTransactionStart(17, "ttc"), ["ROLLBACK"], ["RELEASE"]]);
 });
+test("GET /api/admin/agencies returns agency dates", async(t) => {
+  t.mock.method(pool, "query", async() => ({
+    rows: [{agency_id:"ttc", agency_name:"Toronto Transit Commission",last_updated:"2026-10-01T12:00:00.000Z"},
+      {agency_id:"miway", agency_name:"MiWay", last_updated: null}
+    ]
+}));
+const response = await request(app).get("/api/admin/agencies");
+assert.strictEqual(response.status, 200);
+assert.strictEqual(response.body.length, 2);
+assert.strictEqual(response.body[0].agency_id, "ttc");
+assert.strictEqual(response.body[0].last_updated, "2026-10-01T12:00:00.000Z");
+assert.strictEqual(response.body[1].last_updated,null);
+});
 
 for (const failAt of ["UPDATE", "INSERT"]) {
   test(`PATCH rider discount - rolls back if ${failAt.toLowerCase()} fails`, async (t) => {

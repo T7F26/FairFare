@@ -615,6 +615,22 @@ app.post("/api/search/routes", async (req, res) => {
     });
   }
 });
+app.get("/api/admin/agencies", async(req,res)=>{
+  try{
+    const result = await pool.query(
+      `SELECT agency_id, agency_name, last_published_at AS last_updated
+       FROM agencies 
+       ORDER BY agency_name ASC`
+    );
+    return res.status(200).json(result.rows);
+  }catch(error){
+    console.error("Loading agency update dates failed:", error);
+    return res.status(500).json({
+      code:"AGENCIES_FETCH_FAILED",
+      message: "Could not load agency update dates."
+    });
+  }
+});
 
 // Start the server only when this file is run directly (not in tests)
 if (require.main === module) {
