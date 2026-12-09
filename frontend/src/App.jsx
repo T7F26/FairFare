@@ -8,12 +8,130 @@ import RiderCategories from './RiderCategories.jsx'
 import RiderProfile from './RiderProfile.jsx'
 import TripSearch from './TripSearch.jsx'
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+const AUTH_TOKEN_KEY = 'fairfare_auth_token'
+const AUTH_EMAIL_KEY = 'fairfare_auth_email'
+
 function App() {
   // The app opens on the Main Screen (#50). "Continue as guest" opens Find your trip.
   const [view, setView] = useState('main')
   const [screen, setScreen] = useState('import')
   // True once the rider chose "Continue as guest", for the other guest tasks to use.
   const [isGuest, setIsGuest] = useState(false)
+
+  const [authToken, setAuthToken] = useState(() => localStorage.getItem(AUTH_TOKEN_KEY) || '')
+  const [authEmail, setAuthEmail] = useState(() => localStorage.getItem(AUTH_EMAIL_KEY) || '')
+  const [loginEmail, setLoginEmail] = useState('')
+  const [loginPassword, setLoginPassword] = useState('')
+  const [authStatus, setAuthStatus] = useState('')
+  const [authError, setAuthError] = useState('')
+  const [authSubmitting, setAuthSubmitting] = useState(false)
+
+  const isLoggedIn = Boolean(authToken)
+
+  function saveSession(token, email) {
+    localStorage.setItem(AUTH_TOKEN_KEY, token)
+    if (email) {
+      localStorage.setItem(AUTH_EMAIL_KEY, email)
+      setAuthEmail(email)
+    }
+    setAuthToken(token)
+  }
+
+  function clearSession() {
+    localStorage.removeItem(AUTH_TOKEN_KEY)
+    localStorage.removeItem(AUTH_EMAIL_KEY)
+    setAuthToken('')
+    setAuthEmail('')
+  }
+
+  async function handleLogin(event) {
+    event.preventDefault()
+    setAuthError('')
+    setAuthStatus('')
+    setAuthSubmitting(true)
+    try {
+      const response = await fetch(`${API_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: loginEmail.trim(), password: loginPassword }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error(data.error || data.message || 'Log in failed.')
+      }
+      saveSession(data.token, data.email || loginEmail.trim())
+      setLoginPassword('')
+      setAuthStatus('Logged in.')
+      setView('rider')
+    } catch (err) {
+      setAuthError(err.message)
+    } finally {
+      setAuthSubmitting(false)
+    }
+  }
+
+  async function handleSignup() {
+    setAuthError('')
+    setAuthStatus('')
+    const trimmedEmail = loginEmail.trim()
+    if (!trimmedEmail || !loginPassword) {
+      setAuthError('Email and password are required.')
+      return
+    }
+    setAuthSubmitting(true)
+    try {
+      const signupRes = await fetch(`${API_URL}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: trimmedEmail, password: loginPassword }),
+      })
+      const signupData = await signupRes.json().catch(() => ({}))
+      if (!signupRes.ok) {
+        throw new Error(signupData.error || signupData.message || 'Sign up failed.')
+      }
+
+      const loginRes = await fetch(`${API_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: trimmedEmail, password: loginPassword }),
+      })
+      const loginData = await loginRes.json().catch(() => ({}))
+      if (loginRes.ok && loginData.token) {
+        saveSession(loginData.token, loginData.email || trimmedEmail)
+        setLoginPassword('')
+        setAuthStatus('Account created and logged in.')
+        setView('rider')
+      } else {
+        setAuthStatus('Account created. You can log in now.')
+      }
+    } catch (err) {
+      setAuthError(err.message)
+    } finally {
+      setAuthSubmitting(false)
+    }
+  }
+
+  async function handleLogout() {
+    setAuthError('')
+    setAuthStatus('')
+    const currentToken = authToken || localStorage.getItem(AUTH_TOKEN_KEY)
+    try {
+      if (currentToken) {
+        await fetch(`${API_URL}/api/auth/logout`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${currentToken}` },
+        })
+      }
+    } catch {
+      // Clear local session even if the network request fails.
+    } finally {
+      clearSession()
+      if (view === 'login') {
+        setView('main')
+      }
+    }
+  }
 
   // The same menu is shown on every screen, so riders and admins can reach any part of the app.
   const menu = (
@@ -37,8 +155,76 @@ function App() {
       <MenuButton current={view === 'admin'} onClick={() => setView('admin')}>
         Admin
       </MenuButton>
+      {isLoggedIn ? (
+        <button type="button" onClick={handleLogout}>
+          Log out
+        </button>
+      ) : (
+        <MenuButton
+          current={view === 'login'}
+          onClick={() => {
+            setAuthError('')
+            setAuthStatus('')
+            setView('login')
+          }}
+        >
+          Log in
+        </MenuButton>
+      )}
     </nav>
   )
+
+  if (view === 'login') {
+    return (
+      <>
+        {menu}
+        <section className="login-screen">
+          <h1>Log in</h1>
+          {authEmail && <p className="subtitle">Signed in as {authEmail}</p>}
+          <form onSubmit={handleLogin}>
+            <label htmlFor="auth-email">
+              Email
+              <input
+                id="auth-email"
+                type="email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                required
+              />
+            </label>
+            <label htmlFor="auth-password">
+              Password
+              <input
+                id="auth-password"
+                type="password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                required
+              />
+            </label>
+            {authError && (
+              <p role="alert">
+                {authError}
+              </p>
+            )}
+            {authStatus && <p className="status-message">{authStatus}</p>}
+            <div className="row-actions">
+              <button type="submit" disabled={authSubmitting}>
+                Log in
+              </button>
+              <button
+                type="button"
+                disabled={authSubmitting}
+                onClick={handleSignup}
+              >
+                Sign up
+              </button>
+            </div>
+          </form>
+        </section>
+      </>
+    )
+  }
 
   // Main Screen
   if (view === 'main') {
@@ -79,8 +265,8 @@ function App() {
     return (
       <>
         {menu}
-        {isGuest && <GuestSavedRoutes />}
-        <TripSearch isGuest={isGuest} />
+        {isGuest && !isLoggedIn && <GuestSavedRoutes />}
+        <TripSearch isGuest={isGuest} authToken={authToken} />
         {/* Route Results Screen - Issue #69 */}
       </>
     )
