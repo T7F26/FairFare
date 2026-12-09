@@ -74,6 +74,9 @@ test("keeps the route details and only adds total_fare", async (t) => {
   assert.deepStrictEqual(route, {
     ...original,
     travel_time_minutes: null,
+    vehicle_type_1: 'Transit',
+    vehicle_type_2: null,
+    vehicle_type_mid: null,
     fare_breakdown: [{ agency_id: "ttc", amount: 3.30, type: "agency" }],
     total_fare: 3.3,
     transfer_count: 0
