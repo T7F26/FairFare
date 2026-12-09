@@ -8,6 +8,7 @@ import ReviewUpdates from './ReviewUpdates.jsx'
 import RiderCategories from './RiderCategories.jsx'
 import RiderProfile from './RiderProfile.jsx'
 import TripSearch from './TripSearch.jsx'
+import './LoginScreen.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 const AUTH_TOKEN_KEY = 'fairfare_auth_token'
@@ -192,50 +193,52 @@ function App() {
     return (
       <>
         {menu}
-        <section className="login-screen">
-          <h1>Log in</h1>
-          {authEmail && <p className="subtitle">Signed in as {authEmail}</p>}
-          <form onSubmit={handleLogin}>
-            <label htmlFor="auth-email">
-              Email
-              <input
-                id="auth-email"
-                type="email"
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                required
-              />
-            </label>
-            <label htmlFor="auth-password">
-              Password
-              <input
-                id="auth-password"
-                type="password"
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                required
-              />
-            </label>
-            {authError && (
-              <p role="alert">
-                {authError}
-              </p>
-            )}
-            {authStatus && <p className="status-message">{authStatus}</p>}
-            <div className="row-actions">
-              <button type="submit" disabled={authSubmitting}>
-                Log in
-              </button>
-              <button
-                type="button"
-                disabled={authSubmitting}
-                onClick={handleSignup}
-              >
-                Sign up
-              </button>
-            </div>
-          </form>
-        </section>
+        <main>
+          <section className="login-screen">
+            <h1>Log in</h1>
+            {authEmail && <p className="subtitle">Signed in as {authEmail}</p>}
+            <form onSubmit={handleLogin}>
+              <label htmlFor="auth-email">
+                Email
+                <input
+                  id="auth-email"
+                  type="email"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  required
+                />
+              </label>
+              <label htmlFor="auth-password">
+                Password
+                <input
+                  id="auth-password"
+                  type="password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  required
+                />
+              </label>
+              <div className="row-actions">
+                <button type="submit" disabled={authSubmitting}>
+                  Log in
+                </button>
+                <button
+                  type="button"
+                  disabled={authSubmitting}
+                  onClick={handleSignup}
+                >
+                  Sign up
+                </button>
+              </div>
+              {authError && (
+                <p role="alert">
+                  {authError}
+                </p>
+              )}
+              {authStatus && <p className="status-message">{authStatus}</p>}
+            </form>
+          </section>
+        </main>
       </>
     )
   }
