@@ -1,0 +1,18 @@
+.login-screen form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-width: 400px;
+    width: 100%;
+  }
+  
+  .login-screen label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  
+  .login-screen input {
+    width: 100%;
+    box-sizing: border-box;
+  }
