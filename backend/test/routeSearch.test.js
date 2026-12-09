@@ -481,6 +481,6 @@ test("sends vehicle types (Bus/Train) for each leg", async (t) => {
   mockSearchWithFares(t, [multiRoute], fares);
   const response = await request(app).post(SEARCH_URL).send(validSearch);
   assert.strictEqual(response.status, 200);
-  assert.strictEqual(response.body.routes[0].vehicle_type_1, "Bus");
-  assert.strictEqual(response.body.routes[0].vehicle_type_2, "Train");
+  assert.strictEqual(response.body.routes[0].type_1, "Bus");
+  assert.strictEqual(response.body.routes[0].type_2, "Train");
 });
