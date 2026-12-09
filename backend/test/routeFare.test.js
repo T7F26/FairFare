@@ -5,6 +5,14 @@ const test = require("node:test");
 const assert = require("node:assert");
 const pool = require("../src/db");
 const { attachRouteFares, compareRoutesByLowestFare } = require("../src/routeFare");
+const {
+  HIGH_ROAD_FACTOR,
+  LOW_ROAD_FACTOR,
+  TAXI_TARIFF,
+  estimateTaxiFare,
+  meteredFare,
+  straightLineKm,
+} = require("../src/taxiEstimate");
 
 const fares = [
   { fare_id: "ttc_youth_presto", agency_id: "ttc", price: "2.35", payment_method: 0 },
@@ -160,4 +168,50 @@ test("places routes with null total_fare after priced routes", () => {
     sorted.map((r) => r.total_fare),
     [3.3, 3.5, null]
   );
+});
+
+// Unit tests for See Taxi Estimate (#288): City of Toronto regulated tariff and low/high range.
+
+test("matches City of Toronto regulated taxi tariff constants", () => {
+  assert.strictEqual(TAXI_TARIFF.initialCharge, 3.25);
+  assert.strictEqual(TAXI_TARIFF.initialDistanceKm, 0.143);
+  assert.strictEqual(TAXI_TARIFF.stepCharge, 0.25);
+  assert.strictEqual(TAXI_TARIFF.stepDistanceKm, 0.143);
+  assert.strictEqual(TAXI_TARIFF.fuelSurcharge, 1.0);
+  assert.strictEqual(LOW_ROAD_FACTOR, 1.2);
+  assert.strictEqual(HIGH_ROAD_FACTOR, 1.5);
+});
+
+test("calculates metered fare using initial charge, fuel surcharge, and distance steps", () => {
+  // Zero distance still includes initial charge ($3.25) + fuel surcharge ($1.00) = $4.25.
+  assert.strictEqual(meteredFare(0), 4.25);
+
+  // Within initial 0.143 km: $3.25 initial + $1.00 fuel surcharge = $4.25.
+  assert.strictEqual(meteredFare(0.143), 4.25);
+
+  // One additional 0.143 km step (0.286 km total): $4.25 + $0.25 = $4.50.
+  assert.strictEqual(meteredFare(0.286), 4.5);
+
+  // Partial additional step rounds up to next $0.25 increment.
+  assert.strictEqual(meteredFare(0.2), 4.5);
+});
+
+test("estimates low and high taxi fare with low < high from Scarborough Town Centre to Union Station", () => {
+  // Scarborough Town Centre (~43.7757, -79.2578) to Union Station (~43.6452, -79.3806).
+  const stcLat = 43.7757;
+  const stcLon = -79.2578;
+  const unionLat = 43.6452;
+  const unionLon = -79.3806;
+
+  const expectedDistanceKm = straightLineKm(stcLat, stcLon, unionLat, unionLon);
+  const expectedLow = Math.round(meteredFare(expectedDistanceKm * LOW_ROAD_FACTOR));
+  const expectedHigh = Math.round(meteredFare(expectedDistanceKm * HIGH_ROAD_FACTOR));
+  const expectedRoundedDistance = Math.round(expectedDistanceKm * 10) / 10;
+
+  const estimate = estimateTaxiFare(stcLat, stcLon, unionLat, unionLon);
+
+  assert.strictEqual(estimate.distance_km, expectedRoundedDistance);
+  assert.strictEqual(estimate.low, expectedLow);
+  assert.strictEqual(estimate.high, expectedHigh);
+  assert.ok(estimate.low < estimate.high);
 });

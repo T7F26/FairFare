@@ -725,3 +725,34 @@ describe('Sort by Fewest Transfers (#185)', () => {
     expect(routes).toEqual([twoTransfers, direct, oneTransfer]);
   });
 });
+
+describe('See Taxi Estimate (#288)', () => {
+  it('shows the taxi estimate range and label below the route cards', () => {
+    render(
+      <RouteResults
+        routes={[route({ route_1: '1', total_fare: 3.3 })]}
+        taxiEstimate={{ low: 42, high: 55 }}
+      />
+    );
+
+    expect(screen.getByText(/Taxi estimate: \$42(\.00)?\s*–\s*\$55(\.00)?/)).toBeInTheDocument();
+    expect(screen.getByText('Estimate - not a live price')).toBeInTheDocument();
+  });
+
+  it('hides the taxi estimate when taxiEstimate is null or absent', () => {
+    const { rerender } = render(
+      <RouteResults
+        routes={[route({ route_1: '1', total_fare: 3.3 })]}
+        taxiEstimate={null}
+      />
+    );
+
+    expect(screen.queryByText(/Taxi estimate:/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Estimate - not a live price')).not.toBeInTheDocument();
+
+    rerender(<RouteResults routes={[route({ route_1: '1', total_fare: 3.3 })]} />);
+
+    expect(screen.queryByText(/Taxi estimate:/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Estimate - not a live price')).not.toBeInTheDocument();
+  });
+});
