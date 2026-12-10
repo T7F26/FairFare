@@ -1,14 +1,10 @@
 import { useState, useEffect, useRef } from "react";
+import { isPointInGTA } from './gtaBoundary.js';
 import './StartingPointInput.css';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
-const GTA_POLYGON = [
-    [-80.00, 43.65], [-80.00, 43.85], [-79.80, 44.15], [-79.55, 44.35], [-79.20, 44.30],
-    [-78.60, 44.15], [-78.45, 43.95], [-78.70, 43.85], [-79.00, 43.80], [-79.75, 43.25],
-    [-79.85, 43.30], [-79.95, 43.50], [-80.00, 43.65]
-];
 const MIN_RELEVANCE = 0.75;
 const normalize = (text = '') =>
     text.toLowerCase()
@@ -17,17 +13,6 @@ const normalize = (text = '') =>
         .trim();
 const matchesQuery = (query, text) =>
     normalize(query).split(' ').every(word => normalize(text).includes(word));
-function isPointInGTA(lon, lat) {
-    let inside = false;
-    for (let i = 0, j = GTA_POLYGON.length - 1; i < GTA_POLYGON.length; j = i++) {
-        const xi = GTA_POLYGON[i][0], yi = GTA_POLYGON[i][1];
-        const xj = GTA_POLYGON[j][0], yj = GTA_POLYGON[j][1];
-        const intersect = ((yi > lat) !== (yj > lat)) && (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi);
-        if (intersect) inside = !inside;
-    }
-    return inside;
-}
-
 export default function StartingPointInput({
     onLocationSelect,
     id = "starting-point",
