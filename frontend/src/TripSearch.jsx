@@ -4,6 +4,7 @@
 // Task #418: Rider category dropdown on Trip Search.
 // Task #79: Fare Breakdown screen for a chosen route (See Fare per Agency story).
 // Task #320: savedTrip fills From and To with a saved route and searches right away (Search Saved Route Again).
+// Task #223: "Use my location" messages under the From field (Use Current Location).
 
 import { useEffect, useRef, useState } from 'react'
 import StartingPointInput from './StartingPointInput.jsx'
@@ -12,6 +13,7 @@ import RouteResults from './RouteResults.jsx'
 import RouteDetails from './RouteDetails.jsx'
 import FareBreakdown from './FareBreakdown.jsx'
 import { toSavedPlace } from './savedTrip.js'
+import useLocationMessage from './useLocationMessage.js'
 import './TripSearch.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -47,6 +49,9 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
   const [error, setError] = useState('')
   // Which field is empty after Search is clicked ('from' or 'to'), so it can be highlighted.
   const [invalidField, setInvalidField] = useState('')
+  // "Use my location" message under From (#223). The location button (#221) and lookup (#222)
+  // call locationMessage.showError(error), showOutsideGTA(), showNotFound() and clear().
+  const locationMessage = useLocationMessage()
   const [isSearching, setIsSearching] = useState(false)
   const [results, setResults] = useState([])
   const [taxiEstimate, setTaxiEstimate] = useState(null)
@@ -201,8 +206,14 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
             setStartingPoint(place)
             setError('')
             setInvalidField('')
+            locationMessage.clear()
           }}
         />
+        {locationMessage.message && (
+          <p className="message error location-message" role="alert">
+            {locationMessage.message}
+          </p>
+        )}
         <StartingPointInput
           key={savedEnd ? `to-${savedEnd.id}` : 'to'}
           initialPlace={savedEnd}
