@@ -1,0 +1,46 @@
+/* Route map (See Route on Map story, task #292). Uses only the shared colours from theme.css. */
+#root .route-map {
+  width: 100%;
+  margin: 12px 0;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  overflow: hidden;
+}
+
+/* Leaflet needs a fixed height to draw the map. */
+#root .route-map-container {
+  width: 100%;
+  height: 360px;
+}
+
+/* Route lines: first leg in blue, later legs in dark blue so transfers stand out. */
+#root .route-map-leg {
+  stroke: var(--ff-blue);
+  stroke-width: 5;
+  stroke-opacity: 0.85;
+  fill: none;
+}
+
+#root .route-map-leg-2,
+#root .route-map-leg-4 {
+  stroke: var(--ff-blue-dark);
+}
+
+/* Markers made with L.divIcon (Leaflet's default marker images do not load with Vite). */
+#root .route-map-marker {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid var(--ff-card);
+  box-sizing: border-box;
+  box-shadow: var(--ff-shadow);
+  background: var(--ff-blue);
+}
+
+#root .route-map-marker-start {
+  background: var(--ff-green-border);
+}
+
+#root .route-map-marker-end {
+  background: var(--ff-red-border);
+}
