@@ -1,4 +1,4 @@
-/* Route map (See Route on Map story, task #292). Uses only the shared colours from theme.css. */
+/* Route map (See Route on Map story, tasks #292 and #294). Uses only shared colours from theme.css. */
 #root .route-map {
   width: 100%;
   margin: 12px 0;
@@ -13,7 +13,7 @@
   height: 360px;
 }
 
-/* Route lines: first leg in blue, later legs in dark blue so transfers stand out. */
+/* Each leg uses a distinct shared colour from theme.css. */
 #root .route-map-leg {
   stroke: var(--ff-blue);
   stroke-width: 5;
@@ -21,9 +21,16 @@
   fill: none;
 }
 
-#root .route-map-leg-2,
-#root .route-map-leg-4 {
+#root .route-map-leg-2 {
   stroke: var(--ff-blue-dark);
+}
+
+#root .route-map-leg-3 {
+  stroke: var(--ff-green-border);
+}
+
+#root .route-map-leg-4 {
+  stroke: var(--ff-red-border);
 }
 
 /* Markers made with L.divIcon (Leaflet's default marker images do not load with Vite). */
@@ -35,10 +42,29 @@
   box-sizing: border-box;
   box-shadow: var(--ff-shadow);
   background: var(--ff-blue);
+  position: relative;
+}
+
+#root .route-map-marker span {
+  position: relative;
+  left: 20px;
+  top: -6px;
+  display: inline-block;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: var(--ff-radius);
+  background: var(--ff-card);
+  color: var(--ff-text);
+  border: 1px solid var(--ff-border);
+  box-shadow: var(--ff-shadow);
 }
 
 #root .route-map-marker-start {
   background: var(--ff-green-border);
+}
+
+#root .route-map-marker-transfer {
+  background: var(--ff-blue-dark);
 }
 
 #root .route-map-marker-end {

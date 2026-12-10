@@ -5,7 +5,7 @@ import '@testing-library/jest-dom/vitest'
 import RouteMap from './RouteMap.jsx'
 import { allPoints, cleanLegs, makeMarkerIcon, OSM_TILE_URL, toLatLon } from './mapHelpers.js'
 
-// Tests for the map setup (See Route on Map story, task #292).
+// Tests for the map setup (See Route on Map story, task #292) and stops/transfers (#294).
 
 const twoLegs = [
   [
@@ -54,6 +54,44 @@ describe('RouteMap (#292)', () => {
     expect(container.querySelector('.leaflet-container')).toBeInTheDocument()
     expect(container.querySelectorAll('path.route-map-leg')).toHaveLength(0)
     expect(container.querySelector('.route-map-marker')).not.toBeInTheDocument()
+  })
+})
+
+describe('RouteMap stops and transfers (#294)', () => {
+  const stops = [
+    { name: 'Scarborough Centre', lat: 43.7754, lon: -79.258 },
+    { name: 'Kennedy Station', lat: 43.7097, lon: -79.3015 },
+    { name: 'Union Station', lat: 43.6452, lon: -79.3806 },
+  ]
+
+  const transfers = [
+    { name: 'Kennedy Station', lat: 43.7097, lon: -79.3015 },
+  ]
+
+  it('shows start, "Transfer at ..." transfer, and destination markers with stop names', () => {
+    const { container } = render(
+      <RouteMap legs={twoLegs} stops={stops} transfers={transfers} />
+    )
+
+    const startMarker = container.querySelector('.route-map-marker-start')
+    const transferMarker = container.querySelector('.route-map-marker-transfer')
+    const endMarker = container.querySelector('.route-map-marker-end')
+
+    expect(startMarker).toBeInTheDocument()
+    expect(startMarker).toHaveTextContent('Scarborough Centre')
+
+    expect(transferMarker).toBeInTheDocument()
+    expect(transferMarker).toHaveTextContent('Transfer at Kennedy Station')
+
+    expect(endMarker).toBeInTheDocument()
+    expect(endMarker).toHaveTextContent('Union Station')
+  })
+
+  it('assigns distinct leg classes across multiple legs', () => {
+    const { container } = render(<RouteMap legs={twoLegs} />)
+
+    expect(container.querySelector('.route-map-leg-1')).toBeInTheDocument()
+    expect(container.querySelector('.route-map-leg-2')).toBeInTheDocument()
   })
 })
 
