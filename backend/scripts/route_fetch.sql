@@ -1,4 +1,4 @@
--- The return columns changed (transfer_stop_1, transfer_stop_2), so the old function is dropped first.
+-- The return type now includes the IDs and stop sequences used to draw each ride.
 drop function if exists find_routes(numeric, numeric, numeric, numeric, varchar, varchar);
 drop function if exists find_routes(numeric, numeric, numeric, numeric, varchar, varchar, boolean);
 
@@ -15,7 +15,17 @@ returns table(
     transfer_stop varchar, start_stop_name varchar, end_stop_name varchar, 
     agency_mid varchar, route_mid varchar,route_type_mid integer, depart_mid varchar, arrive_mid varchar, 
     -- Each transfer stop on its own, so Route Details can show each one between its rides.
-    transfer_stop_1 varchar, transfer_stop_2 varchar
+    transfer_stop_1 varchar, transfer_stop_2 varchar,
+    trip_1 varchar, trip_mid varchar, trip_2 varchar,
+    -- Transfer IDs identify the alighting end of each transfer.
+    start_stop_id varchar, transfer_stop_1_id varchar, transfer_stop_2_id varchar, end_stop_id varchar,
+    -- A transfer can have separate alighting and boarding stops. Sequences distinguish repeat visits.
+    board_stop_1_id varchar, alight_stop_1_id varchar,
+    board_stop_1_sequence integer, alight_stop_1_sequence integer,
+    board_stop_mid_id varchar, alight_stop_mid_id varchar,
+    board_stop_mid_sequence integer, alight_stop_mid_sequence integer,
+    board_stop_2_id varchar, alight_stop_2_id varchar,
+    board_stop_2_sequence integer, alight_stop_2_sequence integer
 ) as $$
 #variable_conflict use_column
 declare
@@ -119,6 +129,21 @@ begin
             null::varchar as arrive_mid,
             null::varchar as transfer_stop_1,
             null::varchar as transfer_stop_2,
+            t.trip_id::varchar as trip_1,
+            null::varchar as trip_mid,
+            null::varchar as trip_2,
+            st1.stop_id::varchar as board_stop_1_id,
+            st2.stop_id::varchar as alight_stop_1_id,
+            st1.stop_sequence as board_stop_1_sequence,
+            st2.stop_sequence as alight_stop_1_sequence,
+            null::varchar as board_stop_mid_id,
+            null::varchar as alight_stop_mid_id,
+            null::integer as board_stop_mid_sequence,
+            null::integer as alight_stop_mid_sequence,
+            null::varchar as board_stop_2_id,
+            null::varchar as alight_stop_2_id,
+            null::integer as board_stop_2_sequence,
+            null::integer as alight_stop_2_sequence,
             (
                 split_part(st1.departure_time, ':', 1)::int * 3600 +
                 split_part(st1.departure_time, ':', 2)::int * 60 +
@@ -151,6 +176,9 @@ begin
             st_a1.departure_time as depart_1,
             st_a2.arrival_time as arrive_1,
             st_a2.stop_id as transfer_stop_id,
+            st_a1.stop_id as board_stop_1_id,
+            st_a1.stop_sequence as board_stop_1_sequence,
+            st_a2.stop_sequence as alight_stop_1_sequence,
             s_a.stop_name as transfer_stop_name,
             s_a.stop_lat as s_a_lat,
             s_a.stop_lon as s_a_lon,
@@ -200,6 +228,21 @@ begin
             null::varchar as arrive_mid,
             l1.transfer_stop_name::varchar as transfer_stop_1,
             null::varchar as transfer_stop_2,
+            l1.trip_1::varchar as trip_1,
+            null::varchar as trip_mid,
+            t2.trip_id::varchar as trip_2,
+            l1.board_stop_1_id::varchar as board_stop_1_id,
+            l1.transfer_stop_id::varchar as alight_stop_1_id,
+            l1.board_stop_1_sequence,
+            l1.alight_stop_1_sequence,
+            null::varchar as board_stop_mid_id,
+            null::varchar as alight_stop_mid_id,
+            null::integer as board_stop_mid_sequence,
+            null::integer as alight_stop_mid_sequence,
+            st_b1.stop_id::varchar as board_stop_2_id,
+            st_b2.stop_id::varchar as alight_stop_2_id,
+            st_b1.stop_sequence as board_stop_2_sequence,
+            st_b2.stop_sequence as alight_stop_2_sequence,
             l1.dep1_sec as dep_sec
         from leg1_candidates l1
         join stops s_b
@@ -231,6 +274,11 @@ begin
             l1.depart_1,
             l1.arrive_1,
             l1.transfer_stop_name as transfer_1_name,
+            l1.trip_1,
+            l1.board_stop_1_id,
+            l1.transfer_stop_id,
+            l1.board_stop_1_sequence,
+            l1.alight_stop_1_sequence,
             l1.start_stop_name,
             l1.dep1_sec,
             r2.agency_id as agency_2,
@@ -240,6 +288,10 @@ begin
             st_b1.departure_time as depart_2,
             st_b2.arrival_time as arrive_2,
             st_b2.stop_id as transfer_2_stop_id,
+            t2.trip_id as trip_mid,
+            st_b1.stop_id as board_stop_mid_id,
+            st_b1.stop_sequence as board_stop_mid_sequence,
+            st_b2.stop_sequence as alight_stop_mid_sequence,
             s_b2.stop_name as transfer_2_name,
             s_b2.stop_lat as s_b2_lat,
             s_b2.stop_lon as s_b2_lon,
@@ -295,6 +347,21 @@ begin
             l2.arrive_2::varchar as arrive_mid,
             l2.transfer_1_name::varchar as transfer_stop_1,
             l2.transfer_2_name::varchar as transfer_stop_2,
+            l2.trip_1::varchar as trip_1,
+            l2.trip_mid::varchar as trip_mid,
+            t3.trip_id::varchar as trip_2,
+            l2.board_stop_1_id::varchar as board_stop_1_id,
+            l2.transfer_stop_id::varchar as alight_stop_1_id,
+            l2.board_stop_1_sequence,
+            l2.alight_stop_1_sequence,
+            l2.board_stop_mid_id::varchar as board_stop_mid_id,
+            l2.transfer_2_stop_id::varchar as alight_stop_mid_id,
+            l2.board_stop_mid_sequence,
+            l2.alight_stop_mid_sequence,
+            st_c1.stop_id::varchar as board_stop_2_id,
+            st_c2.stop_id::varchar as alight_stop_2_id,
+            st_c1.stop_sequence as board_stop_2_sequence,
+            st_c2.stop_sequence as alight_stop_2_sequence,
             l2.dep1_sec as dep_sec
         from leg2_candidates l2
         join stops s_c1
@@ -322,7 +389,12 @@ begin
         agency_2, route_2, route_type_2, depart_2, arrive_2,
         transfer_stop, start_stop_name, end_stop_name,
         agency_mid, route_mid, route_type_mid, depart_mid, arrive_mid,
-        transfer_stop_1, transfer_stop_2
+        transfer_stop_1, transfer_stop_2,
+        trip_1, trip_mid, trip_2,
+        board_stop_1_id, null::varchar, null::varchar, alight_stop_1_id,
+        board_stop_1_id, alight_stop_1_id, board_stop_1_sequence, alight_stop_1_sequence,
+        board_stop_mid_id, alight_stop_mid_id, board_stop_mid_sequence, alight_stop_mid_sequence,
+        board_stop_2_id, alight_stop_2_id, board_stop_2_sequence, alight_stop_2_sequence
     from direct_routes
     union all
     select
@@ -330,7 +402,12 @@ begin
         agency_2, route_2, route_type_2, depart_2, arrive_2,
         transfer_stop, start_stop_name, end_stop_name,
         agency_mid, route_mid, route_type_mid, depart_mid, arrive_mid,
-        transfer_stop_1, transfer_stop_2
+        transfer_stop_1, transfer_stop_2,
+        trip_1, trip_mid, trip_2,
+        board_stop_1_id, alight_stop_1_id, null::varchar, alight_stop_2_id,
+        board_stop_1_id, alight_stop_1_id, board_stop_1_sequence, alight_stop_1_sequence,
+        board_stop_mid_id, alight_stop_mid_id, board_stop_mid_sequence, alight_stop_mid_sequence,
+        board_stop_2_id, alight_stop_2_id, board_stop_2_sequence, alight_stop_2_sequence
     from transfer_routes
     union all
     select
@@ -338,7 +415,12 @@ begin
         agency_2, route_2, route_type_2, depart_2, arrive_2,
         transfer_stop, start_stop_name, end_stop_name,
         agency_mid, route_mid, route_type_mid, depart_mid, arrive_mid,
-        transfer_stop_1, transfer_stop_2
+        transfer_stop_1, transfer_stop_2,
+        trip_1, trip_mid, trip_2,
+        board_stop_1_id, alight_stop_1_id, alight_stop_mid_id, alight_stop_2_id,
+        board_stop_1_id, alight_stop_1_id, board_stop_1_sequence, alight_stop_1_sequence,
+        board_stop_mid_id, alight_stop_mid_id, board_stop_mid_sequence, alight_stop_mid_sequence,
+        board_stop_2_id, alight_stop_2_id, board_stop_2_sequence, alight_stop_2_sequence
     from two_transfer_routes;
 end;
 $$ language plpgsql;
