@@ -5,6 +5,7 @@
 // #325: adds a "Delete" button and inline confirmation on each saved route card.
 import { useEffect, useState } from 'react'
 import { savedOnText, savedRouteTrip, toSavedRouteList } from './savedRoutesData.js'
+import { getDeleteRouteMessage } from './deleteRouteMessages.js'
 import './SavedRoutes.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -17,6 +18,7 @@ function routeKey(route, index) {
 export default function SavedRoutes({ authToken, onSearchAgain }) {
   const [routes, setRoutes] = useState(null)
   const [error, setError] = useState('')
+  const [statusMessage, setStatusMessage] = useState('')
   const [confirmingKey, setConfirmingKey] = useState(null)
   const [deletingKey, setDeletingKey] = useState(null)
 
@@ -49,12 +51,13 @@ export default function SavedRoutes({ authToken, onSearchAgain }) {
   async function handleConfirmDelete(route, key) {
     const journeyId = route?.journey_id ?? route?.id
     if (!journeyId) {
-      setError('Could not delete route: missing journey ID.')
+      setError(getDeleteRouteMessage(false))
       return
     }
 
     setDeletingKey(key)
     setError('')
+    setStatusMessage('')
 
     try {
       const response = await fetch(`${SAVED_ROUTES_URL}/${journeyId}`, {
@@ -67,13 +70,14 @@ export default function SavedRoutes({ authToken, onSearchAgain }) {
       }
 
       setConfirmingKey(null)
+      setStatusMessage(getDeleteRouteMessage(true))
       setRoutes((prev) =>
         Array.isArray(prev)
           ? prev.filter((item, idx) => routeKey(item, idx) !== key)
           : prev,
       )
     } catch {
-      setError('Could not delete saved route. Try again later.')
+      setError(getDeleteRouteMessage(false))
     } finally {
       setDeletingKey(null)
     }
@@ -82,6 +86,8 @@ export default function SavedRoutes({ authToken, onSearchAgain }) {
   return (
     <section className="saved-routes">
       <h1>Saved Routes</h1>
+
+      {statusMessage && <p className="status-message">{statusMessage}</p>}
 
       {error && (
         <p className="message error" role="alert">
@@ -124,6 +130,7 @@ export default function SavedRoutes({ authToken, onSearchAgain }) {
                       disabled={isDeleting}
                       onClick={() => {
                         setError('')
+                        setStatusMessage('')
                         setConfirmingKey(key)
                       }}
                     >
