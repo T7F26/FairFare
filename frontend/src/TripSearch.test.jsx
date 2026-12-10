@@ -480,3 +480,38 @@ describe('TripSearch', () => {
     }
   });
 });
+
+// Verify the "Use my location" button behavior required for issue #221.
+describe('TripSearch Use my location button (#221)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('renders "Use my location" right under From, calls getCurrentPosition, and disables while waiting', async () => {
+    let resolvePosition;
+    const getCurrentPosition = vi.fn((success) => {
+      resolvePosition = success;
+    });
+    vi.stubGlobal('navigator', {
+      ...window.navigator,
+      geolocation: { getCurrentPosition },
+    });
+
+    const user = userEvent.setup();
+    render(<TripSearch />);
+
+    const button = screen.getByRole('button', { name: 'Use my location' });
+    expect(button).toBeEnabled();
+
+    await user.click(button);
+
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+    const waitingButton = screen.getByRole('button', { name: 'Finding your location...' });
+    expect(waitingButton).toBeDisabled();
+
+    resolvePosition({ coords: { latitude: 43.65, longitude: -79.38 } });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Use my location' })).toBeEnabled();
+    });
+  });
+});

@@ -1,6 +1,7 @@
 // Trip Search screen (story R11 - Enter Starting Point & story R12 - Enter Destination)
 // Task #57: "From" field on Trip Search.
 // Task #63: "To" field on Trip Search reusing StartingPointInput.
+// Task #221: "Use my location" button on Trip Search.
 // Task #418: Rider category dropdown on Trip Search.
 // Task #79: Fare Breakdown screen for a chosen route (See Fare per Agency story).
 // Task #320: savedTrip fills From and To with a saved route and searches right away (Search Saved Route Again).
@@ -48,6 +49,8 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
   // Which field is empty after Search is clicked ('from' or 'to'), so it can be highlighted.
   const [invalidField, setInvalidField] = useState('')
   const [isSearching, setIsSearching] = useState(false)
+  // Track geolocation lookup state so the button shows status and disables while waiting (#221).
+  const [isLocating, setIsLocating] = useState(false)
   const [results, setResults] = useState([])
   const [taxiEstimate, setTaxiEstimate] = useState(null)
   // Keep sort order across selecting a route and returning via Back (#107).
@@ -154,6 +157,20 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
     }
   }
 
+  // Request current browser coordinates when "Use my location" is clicked (#221).
+  function handleUseMyLocation() {
+    if (!navigator.geolocation?.getCurrentPosition) return
+    setIsLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      () => {
+        setIsLocating(false)
+      },
+      () => {
+        setIsLocating(false)
+      }
+    )
+  }
+
   function handleSearch(event) {
     event.preventDefault()
     runSearch({
@@ -203,6 +220,14 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
             setInvalidField('')
           }}
         />
+        {/* Plain button under the From field styled by theme.css (#221). */}
+        <button
+          type="button"
+          disabled={isLocating}
+          onClick={handleUseMyLocation}
+        >
+          {isLocating ? 'Finding your location...' : 'Use my location'}
+        </button>
         <StartingPointInput
           key={savedEnd ? `to-${savedEnd.id}` : 'to'}
           initialPlace={savedEnd}
