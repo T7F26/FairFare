@@ -42,7 +42,7 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
   // The chosen starting point is kept here so the Search button (R15) can use it.
   const {
     startingPoint, fromInputKey, fromInitialPlace,
-    selectStartingPoint, restoreSavedStartingPoint,
+    selectStartingPoint, restoreSavedStartingPoint, beginCurrentLocationLookup,
   } = useStartingPoint(savedStart, clearLocationValidation)
   // The chosen destination is kept here for the "To" field (#63).
   const [destinationPoint, setDestinationPoint] = useState(savedEnd)
@@ -169,12 +169,18 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
   // Request current browser coordinates when "Use my location" is clicked (#221).
   function handleUseMyLocation() {
     if (!navigator.geolocation?.getCurrentPosition) return
+    const lookup = beginCurrentLocationLookup()
     setIsLocating(true)
     navigator.geolocation.getCurrentPosition(
-      () => {
-        setIsLocating(false)
+      async (position) => {
+        try {
+          await lookup.resolve(position)
+        } finally {
+          setIsLocating(false)
+        }
       },
       () => {
+        lookup.cancel()
         setIsLocating(false)
       }
     )
