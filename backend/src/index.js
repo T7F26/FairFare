@@ -19,6 +19,7 @@ const riderCategories = require("./riderCategories");
 const { attachRouteFares, compareRoutesByLowestFare, markCheapestRoutes } = require("./routeFare");
 const { estimateTaxiFare } = require("./taxiEstimate");
 const fareTestRunner = require("./fareTestRunner");
+const routePath = require("./routePath");
 
 // Use one Toronto clock for the search date and time, including at midnight.
 const TORONTO_ROUTE_CLOCK = new Intl.DateTimeFormat("en-CA", {
@@ -592,6 +593,33 @@ app.post("/api/favorites", auth.authenticate, async(req,res) =>{
     return res.status(500).json({error: "Could not save route."});
   }
 });
+app.get("/api/route-path", async (req, res) => {
+  const legs = routePath.parseRoutePathLegs(req.query.legs);
+  if (!legs) {
+    return res.status(400).json({
+      code: "INVALID_ROUTE_PATH_LEGS",
+      message: "Provide one to three valid route legs.",
+    });
+  }
+
+  try {
+    const paths = await routePath.getRoutePath(legs);
+    if (!paths) {
+      return res.status(404).json({
+        code: "ROUTE_PATH_NOT_FOUND",
+        message: "The route path is unavailable for one or more legs.",
+      });
+    }
+    return res.json({ legs: paths });
+  } catch (error) {
+    console.error("Route path lookup failed:", error);
+    return res.status(500).json({
+      code: "ROUTE_PATH_FAILED",
+      message: "An error occurred while loading the route path.",
+    });
+  }
+});
+
 app.post("/api/search/routes", async (req, res) => {
   try {
     const {
