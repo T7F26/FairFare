@@ -33,3 +33,42 @@ test("GET /api/favorites - returns 401 without a token", async() => {
     assert.strictEqual(res.status, 401);
     assert.strictEqual(res.body.error, "Not logged in");
 });
+test("DELETE /api/favorites/:journeyId - successfully deletes a route", async (t) => {
+    t.mock.method(pool, "query", async(sql, params) =>{
+        if(sql.includes("FROM sessions")){
+            return{ rows:[{user_id: 1, email:"test@test.com"}]};
+        }
+        if(sql.includes("DELETE FROM favorites")){
+            assert.deepStrictEqual(params, ["5",1]);
+            return {rowCount: 1};
+        }
+        return{rows:[]};
+    });
+    const res = await request(app)
+    .delete("/api/favorites/5")
+    .set("Authorization", "Bearer fake-token-123");
+    assert.strictEqual(res.status, 204);
+    assert.strictEqual(res.text, "");
+});
+test("DELETE /api/favorites/:journeyId - returns 404 if route not found or owned by another user", async(t) =>{
+    t.mock.method(pool,"query",async(sql)=>{
+        if(sql.includes("FROM sessions")){
+            return{rows: [{user_id: 1, email: "test@test.com"}]};
+        }
+        if(sql.includes("DELETE FROM favorites")){
+            return{rowCount: 0};
+        }
+        return {rows: []};
+    });
+    const res = await request(app)
+    .delete("/api/favorites/5")
+    .set("Authorization", "Bearer fake-token-123");
+    assert.strictEqual(res.status,404);
+    assert.strictEqual(res.body.error, "Saved route not found");
+});
+
+test("DELETE /api/favorites/:journeyId - returns 401 without a token", async() =>{
+    const res = await request(app).delete("/api/favorites/5");
+    assert.strictEqual(res.status, 401);
+    assert.strictEqual(res.body.error, "Not logged in");
+});

@@ -554,6 +554,21 @@ app.get("/api/favorites", auth.authenticate, async(req, res) => {
     return res.status(500).json({error: "Could not load saved routes."});
   }
 });
+app.delete("/api/favorites/:journeyId", auth.authenticate, async(req, res) => {
+  try{
+    const journeyId = req.params.journeyId;
+    const result = await pool.query(
+      `DELETE FROM favorites WHERE journey_id = $1 AND user_id = $2`,[journeyId, req.user.user_id]
+    );
+    if(result.rowCount ===0){
+      return res.status(404).json({error: "Saved route not found"});
+    }
+    return res.status(204).send();
+  }catch(error){
+    console.error("Deleting saved route failed:", error);
+    return res.status(500).json({error:"Could not delete saved route."});
+  }
+});
 app.post("/api/favorites", auth.authenticate, async(req,res) =>{
   try{
     const{start_name, start_lat, start_lon, end_name, end_lat, end_lon}=req.body;
