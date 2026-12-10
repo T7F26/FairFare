@@ -3,13 +3,15 @@
 // Task #63: "To" field on Trip Search reusing StartingPointInput.
 // Task #418: Rider category dropdown on Trip Search.
 // Task #79: Fare Breakdown screen for a chosen route (See Fare per Agency story).
+// Task #320: savedTrip fills From and To with a saved route and searches right away (Search Saved Route Again).
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import StartingPointInput from './StartingPointInput.jsx'
 import { getSavedCategoryId, getSavedPaymentMethod } from './riderProfile.js'
 import RouteResults from './RouteResults.jsx'
 import RouteDetails from './RouteDetails.jsx'
 import FareBreakdown from './FareBreakdown.jsx'
+import { toSavedPlace } from './savedTrip.js'
 import './TripSearch.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -31,11 +33,14 @@ function isPastDepartureTime(time) {
 const ADULT_WITHOUT_CATEGORY_ID = { category_id: '', category_name: 'Adult' }
 
 // A rider who is not a guest starts with the category saved on the Rider Profile screen.
-export default function TripSearch({ isGuest = false, authToken = '' }) {
+// savedTrip = { start: { name, lat, lon }, end: { name, lat, lon } } from a saved route (#320).
+export default function TripSearch({ isGuest = false, authToken = '', savedTrip = null }) {
+  const savedStart = toSavedPlace(savedTrip?.start)
+  const savedEnd = toSavedPlace(savedTrip?.end)
   // The chosen starting point is kept here so the Search button (R15) can use it.
-  const [startingPoint, setStartingPoint] = useState(null)
+  const [startingPoint, setStartingPoint] = useState(savedStart)
   // The chosen destination is kept here for the "To" field (#63).
-  const [destinationPoint, setDestinationPoint] = useState(null)
+  const [destinationPoint, setDestinationPoint] = useState(savedEnd)
   const [departureTime, setDepartureTime] = useState('')
   const [riderCategories, setRiderCategories] = useState([ADULT_WITHOUT_CATEGORY_ID])
   const [selectedCategoryId, setSelectedCategoryId] = useState('')
@@ -87,8 +92,8 @@ export default function TripSearch({ isGuest = false, authToken = '' }) {
     }
   }
 
-  async function handleSearch(event) {
-    event.preventDefault()
+  // Runs one search with the given From, To, Departure Time and rider category.
+  async function runSearch({ start, destination, time, categoryId }) {
     setError('')
     setInvalidField('')
     // Clear routes from an earlier search so they don't stay on screen if this one fails.
@@ -96,36 +101,36 @@ export default function TripSearch({ isGuest = false, authToken = '' }) {
     setTaxiEstimate(null)
     setSelectedRoute(null)
     setFareBreakdownRoute(null)
-    if (!startingPoint) {
+    if (!start) {
       setError('Enter a starting point')
       setInvalidField('from')
       return
     }
-    if (!destinationPoint) {
+    if (!destination) {
       setError('Enter a destination')
       setInvalidField('to')
       return
     }
-    if (startingPoint && startingPoint.id === destinationPoint.id) {
+    if (start && start.id === destination.id) {
       setError("Start and destination can't be the same")
       return
     }
-    if (isPastDepartureTime(departureTime)) {
+    if (isPastDepartureTime(time)) {
       setError(PAST_DEPARTURE_ERROR)
       return
     }
     setIsSearching(true)
     try {
-      const selectedDepartureTime = departureTime.length === 5 ? departureTime + ':00' : departureTime
-      const parsedCategoryId = Number(selectedCategoryId)
+      const selectedDepartureTime = time.length === 5 ? time + ':00' : time
+      const parsedCategoryId = Number(categoryId)
       const response = await fetch(`${API_URL}/api/search/routes`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          start_lat: startingPoint.lat,
-          start_lon: startingPoint.lon,
-          end_lat: destinationPoint.lat,
-          end_lon: destinationPoint.lon,
+          start_lat: start.lat,
+          start_lon: start.lon,
+          end_lat: destination.lat,
+          end_lon: destination.lon,
           ...(selectedDepartureTime ? { departure_time: selectedDepartureTime } : {}),
           // Guests always pay as PRESTO tap; riders use the method saved on their Rider Profile.
           payment_method: isGuest ? 'presto' : getSavedPaymentMethod(),
@@ -149,6 +154,39 @@ export default function TripSearch({ isGuest = false, authToken = '' }) {
     }
   }
 
+  function handleSearch(event) {
+    event.preventDefault()
+    runSearch({
+      start: startingPoint,
+      destination: destinationPoint,
+      time: departureTime,
+      categoryId: selectedCategoryId,
+    })
+  }
+
+  // Search Saved Route Again (#320): fill From and To with the saved trip, leave
+  // Departure Time on "Now", and search once right away, the same as clicking Search.
+  // The search always asks the backend, so it uses today's fares, not the fares from when it was saved.
+  const searchedSavedTrip = useRef(null)
+  useEffect(() => {
+    if (!savedTrip || searchedSavedTrip.current === savedTrip) return
+    searchedSavedTrip.current = savedTrip
+    const start = toSavedPlace(savedTrip.start)
+    const destination = toSavedPlace(savedTrip.end)
+    setStartingPoint(start)
+    setDestinationPoint(destination)
+    setDepartureTime('')
+    runSearch({
+      start,
+      destination,
+      time: '',
+      // The category list may still be loading, so use the rider's saved category directly.
+      categoryId: isGuest ? '' : getSavedCategoryId(),
+    })
+    // runSearch is recreated on every render; the search must only run when a new savedTrip arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedTrip])
+
   return (
     <div className="trip-search">
       <h2>Find your trip</h2>
@@ -156,6 +194,8 @@ export default function TripSearch({ isGuest = false, authToken = '' }) {
       {/* A partially cleared time input can have an empty value and fail native validation. */}
       <form onSubmit={handleSearch} noValidate>
         <StartingPointInput
+          key={savedStart ? `from-${savedStart.id}` : 'from'}
+          initialPlace={savedStart}
           invalid={invalidField === 'from'}
           onLocationSelect={(place) => {
             setStartingPoint(place)
@@ -164,6 +204,8 @@ export default function TripSearch({ isGuest = false, authToken = '' }) {
           }}
         />
         <StartingPointInput
+          key={savedEnd ? `to-${savedEnd.id}` : 'to'}
+          initialPlace={savedEnd}
           id="destination-point"
           label="To"
           ariaLabel="To"

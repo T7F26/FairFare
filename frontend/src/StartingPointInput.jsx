@@ -34,14 +34,17 @@ export default function StartingPointInput({
     label = "From",
     ariaLabel = "From",
     placeholder = "Enter an address or stop name",
-    invalid = false
+    invalid = false,
+    // A saved place to show in the box (Search Saved Route Again, #320).
+    // Its name is treated as already chosen, so the suggestion list does not open.
+    initialPlace = null
 }) {
-    const [inputValue, setInputValue] = useState('');
+    const [inputValue, setInputValue] = useState(initialPlace?.name ?? '');
     const [suggestions, setSuggestions] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const debounceTimer = useRef(null);
-    const selectedName = useRef(null);
+    const selectedName = useRef(initialPlace?.name ?? null);
 
     const handleInputChange = (e) => {
         const value = e.target.value;
