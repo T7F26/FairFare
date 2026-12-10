@@ -21,6 +21,7 @@ function App() {
   const [screen, setScreen] = useState('import')
   // True once the rider chose "Continue as guest", for the other guest tasks to use.
   const [isGuest, setIsGuest] = useState(false)
+  const [savedTrip, setSavedTrip] = useState(null)
 
   const [authToken, setAuthToken] = useState(() => localStorage.getItem(AUTH_TOKEN_KEY) || '')
   const [authEmail, setAuthEmail] = useState(() => localStorage.getItem(AUTH_EMAIL_KEY) || '')
@@ -46,6 +47,22 @@ function App() {
     localStorage.removeItem(AUTH_EMAIL_KEY)
     setAuthToken('')
     setAuthEmail('')
+  }
+
+  function handleSearchAgain(route) {
+    setSavedTrip({
+      start: {
+        name: route.start_name,
+        lat: Number(route.start_lat),
+        lon: Number(route.start_lon),
+      },
+      end: {
+        name: route.end_name,
+        lat: Number(route.end_lat),
+        lon: Number(route.end_lon),
+      },
+    })
+    setView('rider')
   }
 
   async function handleLogin(event) {
@@ -143,6 +160,7 @@ function App() {
       // Clear local session even if the network request fails.
     } finally {
       clearSession()
+      setSavedTrip(null)
       // Saved Routes needs a login, so leave it when logging out.
       if (view === 'login' || view === 'saved') {
         setView('main')
@@ -291,7 +309,7 @@ function App() {
       <>
         {menu}
         {isLoggedIn ? (
-          <SavedRoutes authToken={authToken} />
+          <SavedRoutes authToken={authToken} onSearchAgain={handleSearchAgain} />
         ) : (
           <section className="saved-routes">
             <h1>Saved Routes</h1>
@@ -308,7 +326,7 @@ function App() {
       <>
         {menu}
         {isGuest && !isLoggedIn && <GuestSavedRoutes />}
-        <TripSearch isGuest={isGuest} authToken={authToken} />
+        <TripSearch isGuest={isGuest} authToken={authToken} savedTrip={savedTrip} />
         {/* Route Results Screen - Issue #69 */}
       </>
     )
