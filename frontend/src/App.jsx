@@ -49,6 +49,13 @@ function App() {
     setAuthEmail('')
   }
 
+  // Opens Find your trip without a saved trip, so it does not search on its own (#320).
+  // Only "Search again" opens it with a saved trip.
+  function openTripSearch() {
+    setSavedTrip(null)
+    setView('rider')
+  }
+
   function handleSearchAgain(route) {
     setSavedTrip({
       start: {
@@ -92,7 +99,7 @@ function App() {
       saveSession(data.token, data.email || loginEmail.trim())
       setLoginPassword('')
       setAuthStatus('Logged in.')
-      setView('rider')
+      openTripSearch()
     } catch (err) {
       setAuthError(err.message)
     } finally {
@@ -134,7 +141,7 @@ function App() {
         saveSession(loginData.token, loginData.email || trimmedEmail)
         setLoginPassword('')
         setAuthStatus('Account created and logged in.')
-        setView('rider')
+        openTripSearch()
       } else {
         setAuthStatus('Account created. You can log in now.')
       }
@@ -175,7 +182,7 @@ function App() {
       <MenuButton current={view === 'main'} onClick={() => setView('main')}>
         Home
       </MenuButton>
-      <MenuButton current={view === 'rider'} onClick={() => setView('rider')}>
+      <MenuButton current={view === 'rider'} onClick={openTripSearch}>
         Find a trip
       </MenuButton>
       <MenuButton
@@ -277,7 +284,7 @@ function App() {
         <MainScreen
           onContinueAsGuest={() => {
             setIsGuest(true)
-            setView('rider')
+            openTripSearch()
           }}
           onOpenProfile={() => {
             setIsGuest(false)
@@ -296,7 +303,7 @@ function App() {
         <RiderProfile
           onFindTrip={() => {
             setIsGuest(false)
-            setView('rider')
+            openTripSearch()
           }}
         />
       </>
