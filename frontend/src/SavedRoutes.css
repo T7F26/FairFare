@@ -29,6 +29,7 @@
 
 #root .saved-route-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -55,4 +56,18 @@
 #root .saved-route-info {
   flex: 1;
   text-align: left;
+}
+
+#root .saved-route-confirm {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ff-border);
+}
+
+#root .saved-route-confirm p {
+  margin: 0;
 }
