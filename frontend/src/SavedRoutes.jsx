@@ -3,6 +3,7 @@
 // #314: "You have no saved routes" when the list is empty, and an alert when loading fails.
 // #319: adds a "Search again" button on each saved route card.
 // #325: adds a "Delete" button and inline confirmation on each saved route card.
+// #327: shows "Route deleted" after a delete and an error message when it fails.
 import { useEffect, useState } from 'react'
 import { savedOnText, savedRouteTrip, toSavedRouteList } from './savedRoutesData.js'
 import { getDeleteRouteMessage } from './deleteRouteMessages.js'
@@ -51,7 +52,7 @@ export default function SavedRoutes({ authToken, onSearchAgain }) {
   async function handleConfirmDelete(route, key) {
     const journeyId = route?.journey_id ?? route?.id
     if (!journeyId) {
-      setError(getDeleteRouteMessage(false))
+      setError(getDeleteRouteMessage('error'))
       return
     }
 
@@ -70,14 +71,18 @@ export default function SavedRoutes({ authToken, onSearchAgain }) {
       }
 
       setConfirmingKey(null)
-      setStatusMessage(getDeleteRouteMessage(true))
+      const remaining = Array.isArray(routes)
+        ? routes.filter((item, idx) => routeKey(item, idx) !== key).length
+        : 0
+      // When the last route is deleted, the empty list already says "You have no saved routes".
+      setStatusMessage(remaining > 0 ? getDeleteRouteMessage('success', remaining) : '')
       setRoutes((prev) =>
         Array.isArray(prev)
           ? prev.filter((item, idx) => routeKey(item, idx) !== key)
           : prev,
       )
     } catch {
-      setError(getDeleteRouteMessage(false))
+      setError(getDeleteRouteMessage('error'))
     } finally {
       setDeletingKey(null)
     }
