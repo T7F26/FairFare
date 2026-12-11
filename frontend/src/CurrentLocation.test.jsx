@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import TripSearch from './TripSearch.jsx';
 
@@ -29,6 +29,9 @@ afterEach(() => {
 });
 
 describe('Use Current Location - Issue #224', () => {
+  beforeEach(() => {
+  vi.stubEnv('VITE_MAPBOX_TOKEN', 'test-token');
+});
 
   it('fills From when location is allowed', async () => {
     mockLocation({
