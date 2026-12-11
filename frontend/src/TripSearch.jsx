@@ -1,6 +1,7 @@
 // Trip Search screen (story R11 - Enter Starting Point & story R12 - Enter Destination)
 // Task #57: "From" field on Trip Search.
 // Task #63: "To" field on Trip Search reusing StartingPointInput.
+// Task #221: "Use my location" button on Trip Search.
 // Task #418: Rider category dropdown on Trip Search.
 // Task #79: Fare Breakdown screen for a chosen route (See Fare per Agency story).
 // Task #320: savedTrip fills From and To with a saved route and searches right away (Search Saved Route Again).
@@ -8,6 +9,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import StartingPointInput from './StartingPointInput.jsx'
+import useStartingPoint from './useStartingPoint.js'
 import { getSavedCategoryId, getSavedPaymentMethod } from './riderProfile.js'
 import RouteResults from './RouteResults.jsx'
 import RouteDetails from './RouteDetails.jsx'
@@ -40,7 +42,10 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
   const savedStart = toSavedPlace(savedTrip?.start)
   const savedEnd = toSavedPlace(savedTrip?.end)
   // The chosen starting point is kept here so the Search button (R15) can use it.
-  const [startingPoint, setStartingPoint] = useState(savedStart)
+  const {
+    startingPoint, fromInputKey, fromInitialPlace,
+    selectStartingPoint, restoreSavedStartingPoint, beginCurrentLocationLookup,
+  } = useStartingPoint(savedStart, clearLocationValidation)
   // The chosen destination is kept here for the "To" field (#63).
   const [destinationPoint, setDestinationPoint] = useState(savedEnd)
   const [departureTime, setDepartureTime] = useState('')
@@ -49,10 +54,11 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
   const [error, setError] = useState('')
   // Which field is empty after Search is clicked ('from' or 'to'), so it can be highlighted.
   const [invalidField, setInvalidField] = useState('')
-  // "Use my location" message under From (#223). The location button (#221) and lookup (#222)
-  // call locationMessage.showError(error), showOutsideGTA(), showNotFound() and clear().
+  // "Use my location" message under From (#223): blocked, outside the GTA, or not found.
   const locationMessage = useLocationMessage()
   const [isSearching, setIsSearching] = useState(false)
+  // Track geolocation lookup state so the button shows status and disables while waiting (#221).
+  const [isLocating, setIsLocating] = useState(false)
   const [results, setResults] = useState([])
   const [taxiEstimate, setTaxiEstimate] = useState(null)
   // Keep sort order across selecting a route and returning via Back (#107).
@@ -88,6 +94,11 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
       isCurrent = false
     }
   }, [isGuest])
+
+  function clearLocationValidation() {
+    setError('')
+    setInvalidField('')
+  }
 
   function handleDepartureTimeChange(event) {
     const time = event.target.value
@@ -159,6 +170,35 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
     }
   }
 
+  // Request current browser coordinates when "Use my location" is clicked (#221).
+  function handleUseMyLocation() {
+    if (!navigator.geolocation?.getCurrentPosition) {
+      // No location support in this browser (#223).
+      locationMessage.showNotFound()
+      return
+    }
+    const lookup = beginCurrentLocationLookup()
+    setIsLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        try {
+          // Show the message that matches the lookup's result (#223).
+          const status = await lookup.resolve(position)
+          if (status === 'outside-gta') locationMessage.showOutsideGTA()
+          else if (status === 'not-found') locationMessage.showNotFound()
+          else if (status === 'applied') locationMessage.clear()
+        } finally {
+          setIsLocating(false)
+        }
+      },
+      (error) => {
+        // Blocked (code 1) or no position / timeout, unless the lookup was already replaced (#223).
+        if (lookup.cancel()) locationMessage.showError(error)
+        setIsLocating(false)
+      }
+    )
+  }
+
   function handleSearch(event) {
     event.preventDefault()
     runSearch({
@@ -169,17 +209,14 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
     })
   }
 
-  // Search Saved Route Again (#320): fill From and To with the saved trip, leave
-  // Departure Time on "Now", and search once right away, the same as clicking Search.
-  // The search always asks the backend, so it uses today's fares, not the fares from when it was saved.
-  const searchedSavedTrip = useRef(null)
-  useEffect(() => {
-    if (!savedTrip || searchedSavedTrip.current === savedTrip) return
-    searchedSavedTrip.current = savedTrip
-    const start = toSavedPlace(savedTrip.start)
-    const destination = toSavedPlace(savedTrip.end)
-    setStartingPoint(start)
+  // Search Saved Route Again (#320): restore both locations and search with today's fares.
+  function restoreSavedTrip(trip) {
+    const start = toSavedPlace(trip?.start)
+    const destination = toSavedPlace(trip?.end)
+    restoreSavedStartingPoint(start)
     setDestinationPoint(destination)
+    if (!trip) return
+
     setDepartureTime('')
     runSearch({
       start,
@@ -188,7 +225,14 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
       // The category list may still be loading, so use the rider's saved category directly.
       categoryId: isGuest ? '' : getSavedCategoryId(),
     })
-    // runSearch is recreated on every render; the search must only run when a new savedTrip arrives.
+  }
+
+  const searchedSavedTrip = useRef(null)
+  useEffect(() => {
+    if (searchedSavedTrip.current === savedTrip) return
+    searchedSavedTrip.current = savedTrip
+    restoreSavedTrip(savedTrip)
+    // Only a change to savedTrip should restore the fields and run a new search.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedTrip])
 
@@ -199,16 +243,24 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
       {/* A partially cleared time input can have an empty value and fail native validation. */}
       <form onSubmit={handleSearch} noValidate>
         <StartingPointInput
-          key={savedStart ? `from-${savedStart.id}` : 'from'}
-          initialPlace={savedStart}
+          key={`from-${fromInputKey}`}
+          initialPlace={fromInitialPlace}
           invalid={invalidField === 'from'}
           onLocationSelect={(place) => {
-            setStartingPoint(place)
+            selectStartingPoint(place)
             setError('')
             setInvalidField('')
             locationMessage.clear()
           }}
         />
+        {/* Plain button under the From field styled by theme.css (#221). */}
+        <button
+          type="button"
+          disabled={isLocating}
+          onClick={handleUseMyLocation}
+        >
+          {isLocating ? 'Finding your location...' : 'Use my location'}
+        </button>
         {locationMessage.message && (
           <p className="message error location-message" role="alert">
             {locationMessage.message}

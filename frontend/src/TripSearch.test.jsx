@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
@@ -478,5 +478,105 @@ describe('TripSearch', () => {
       localStorage.removeItem(unrelatedKey);
       sessionStorage.removeItem(unrelatedKey);
     }
+  });
+});
+
+describe('TripSearch Use my location button (#221 and #222)', () => {
+  function stubPositionRequest() {
+    let resolvePosition;
+    const getCurrentPosition = vi.fn((success) => {
+      resolvePosition = success;
+    });
+    vi.stubGlobal('navigator', {
+      ...window.navigator,
+      geolocation: { getCurrentPosition },
+    });
+    return { getCurrentPosition, deliver: (position) => resolvePosition(position) };
+  }
+
+  function holdReverseGeocoding() {
+    let sendResponse;
+    const response = new Promise((resolve) => { sendResponse = resolve; });
+    const reverseGeocode = vi.fn(() => response);
+    const defaultFetch = fetchMock.getMockImplementation();
+    vi.stubEnv('VITE_MAPBOX_TOKEN', 'mock-token');
+    fetchMock.mockImplementation((url, options) => {
+      if (url.includes('/mapbox.places/-79.382,43.651.json')) {
+        return reverseGeocode(url, options);
+      }
+      return defaultFetch(url, options);
+    });
+    return { reverseGeocode, sendResponse };
+  }
+
+  const browserPosition = { coords: { latitude: 43.651, longitude: -79.382 } };
+  const reverseAddress = () => Response.json({
+    features: [{ place_name: 'Resolved Toronto address', center: [-79.39, 43.66] }],
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('fills From and keeps the location button disabled until reverse geocoding completes', async () => {
+    const browser = stubPositionRequest();
+    const { reverseGeocode, sendResponse } = holdReverseGeocoding();
+    const user = userEvent.setup();
+    render(<TripSearch />);
+
+    await user.type(screen.getByLabelText('To'), 'End');
+    await user.click(await screen.findByText('End Point'));
+    const button = screen.getByRole('button', { name: 'Use my location' });
+    expect(button).toBeEnabled();
+    await user.click(button);
+
+    expect(browser.getCurrentPosition).toHaveBeenCalledTimes(1);
+    const waitingButton = screen.getByRole('button', { name: 'Finding your location...' });
+    expect(waitingButton).toBeDisabled();
+
+    let completion;
+    await act(async () => { completion = browser.deliver(browserPosition); });
+    expect(reverseGeocode).toHaveBeenCalledTimes(1);
+    expect(waitingButton).toHaveTextContent('Finding your location...');
+    expect(waitingButton).toBeDisabled();
+    expect(screen.getByLabelText('From')).toHaveValue('');
+
+    await act(async () => {
+      sendResponse(reverseAddress());
+      await completion;
+    });
+
+    expect(screen.getByLabelText('From')).toHaveValue('Resolved Toronto address');
+    expect(screen.getByLabelText('To')).toHaveValue('End Point');
+    expect(screen.getByRole('button', { name: 'Use my location' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Search', exact: true }));
+    const [, request] = fetchMock.mock.calls.find(([url]) => url.includes('/api/search/routes'));
+    expect(JSON.parse(request.body)).toMatchObject({
+      start_lat: 43.651, start_lon: -79.382, end_lat: 43.7, end_lon: -79.5,
+    });
+  });
+
+  it('does not replace a manual selection when a cancelled reverse lookup returns', async () => {
+    const browser = stubPositionRequest();
+    const { reverseGeocode, sendResponse } = holdReverseGeocoding();
+    const user = userEvent.setup();
+    render(<TripSearch />);
+    await user.click(screen.getByRole('button', { name: 'Use my location' }));
+
+    let completion;
+    await act(async () => { completion = browser.deliver(browserPosition); });
+    const [, { signal }] = reverseGeocode.mock.calls[0];
+
+    await user.type(screen.getByLabelText('From'), 'Union');
+    await user.click(await screen.findByText('Union Station'));
+    expect(signal.aborted).toBe(true);
+
+    await act(async () => {
+      sendResponse(reverseAddress());
+      await completion;
+    });
+
+    expect(screen.getByLabelText('From')).toHaveValue('Union Station');
+    expect(screen.getByRole('button', { name: 'Use my location' })).toBeEnabled();
   });
 });
