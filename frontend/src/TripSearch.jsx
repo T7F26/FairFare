@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import StartingPointInput from './StartingPointInput.jsx'
+import useStartingPoint from './useStartingPoint.js'
 import { getSavedCategoryId, getSavedPaymentMethod } from './riderProfile.js'
 import RouteResults from './RouteResults.jsx'
 import RouteDetails from './RouteDetails.jsx'
@@ -39,7 +40,10 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
   const savedStart = toSavedPlace(savedTrip?.start)
   const savedEnd = toSavedPlace(savedTrip?.end)
   // The chosen starting point is kept here so the Search button (R15) can use it.
-  const [startingPoint, setStartingPoint] = useState(savedStart)
+  const {
+    startingPoint, fromInputKey, fromInitialPlace,
+    selectStartingPoint, restoreSavedStartingPoint, beginCurrentLocationLookup,
+  } = useStartingPoint(savedStart, clearLocationValidation)
   // The chosen destination is kept here for the "To" field (#63).
   const [destinationPoint, setDestinationPoint] = useState(savedEnd)
   const [departureTime, setDepartureTime] = useState('')
@@ -86,6 +90,11 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
       isCurrent = false
     }
   }, [isGuest])
+
+  function clearLocationValidation() {
+    setError('')
+    setInvalidField('')
+  }
 
   function handleDepartureTimeChange(event) {
     const time = event.target.value
@@ -160,12 +169,18 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
   // Request current browser coordinates when "Use my location" is clicked (#221).
   function handleUseMyLocation() {
     if (!navigator.geolocation?.getCurrentPosition) return
+    const lookup = beginCurrentLocationLookup()
     setIsLocating(true)
     navigator.geolocation.getCurrentPosition(
-      () => {
-        setIsLocating(false)
+      async (position) => {
+        try {
+          await lookup.resolve(position)
+        } finally {
+          setIsLocating(false)
+        }
       },
       () => {
+        lookup.cancel()
         setIsLocating(false)
       }
     )
@@ -181,17 +196,14 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
     })
   }
 
-  // Search Saved Route Again (#320): fill From and To with the saved trip, leave
-  // Departure Time on "Now", and search once right away, the same as clicking Search.
-  // The search always asks the backend, so it uses today's fares, not the fares from when it was saved.
-  const searchedSavedTrip = useRef(null)
-  useEffect(() => {
-    if (!savedTrip || searchedSavedTrip.current === savedTrip) return
-    searchedSavedTrip.current = savedTrip
-    const start = toSavedPlace(savedTrip.start)
-    const destination = toSavedPlace(savedTrip.end)
-    setStartingPoint(start)
+  // Search Saved Route Again (#320): restore both locations and search with today's fares.
+  function restoreSavedTrip(trip) {
+    const start = toSavedPlace(trip?.start)
+    const destination = toSavedPlace(trip?.end)
+    restoreSavedStartingPoint(start)
     setDestinationPoint(destination)
+    if (!trip) return
+
     setDepartureTime('')
     runSearch({
       start,
@@ -200,7 +212,14 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
       // The category list may still be loading, so use the rider's saved category directly.
       categoryId: isGuest ? '' : getSavedCategoryId(),
     })
-    // runSearch is recreated on every render; the search must only run when a new savedTrip arrives.
+  }
+
+  const searchedSavedTrip = useRef(null)
+  useEffect(() => {
+    if (searchedSavedTrip.current === savedTrip) return
+    searchedSavedTrip.current = savedTrip
+    restoreSavedTrip(savedTrip)
+    // Only a change to savedTrip should restore the fields and run a new search.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedTrip])
 
@@ -211,11 +230,11 @@ export default function TripSearch({ isGuest = false, authToken = '', savedTrip 
       {/* A partially cleared time input can have an empty value and fail native validation. */}
       <form onSubmit={handleSearch} noValidate>
         <StartingPointInput
-          key={savedStart ? `from-${savedStart.id}` : 'from'}
-          initialPlace={savedStart}
+          key={`from-${fromInputKey}`}
+          initialPlace={fromInitialPlace}
           invalid={invalidField === 'from'}
           onLocationSelect={(place) => {
-            setStartingPoint(place)
+            selectStartingPoint(place)
             setError('')
             setInvalidField('')
           }}
