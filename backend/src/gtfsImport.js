@@ -11,40 +11,54 @@ const STAGING = [
     file: "routes.txt",
     table: "stage_routes",
     columns: [
-      "route_id", "agency_id", "route_short_name",
-      "route_long_name", "route_type",
+      "route_id",
+      "agency_id",
+      "route_short_name",
+      "route_long_name",
+      "route_type",
     ],
   },
   {
     file: "trips.txt",
     table: "stage_trips",
-    columns: [
-      "route_id", "service_id", "trip_id",
-      "trip_headsign", "shape_id",
-    ],
+    columns: ["route_id", "service_id", "trip_id", "trip_headsign", "shape_id"],
   },
   {
     file: "stop_times.txt",
     table: "stage_stop_times",
     columns: [
-      "trip_id", "arrival_time", "departure_time",
-      "stop_id", "stop_sequence",
+      "trip_id",
+      "arrival_time",
+      "departure_time",
+      "stop_id",
+      "stop_sequence",
     ],
   },
   {
     file: "shapes.txt",
     table: "stage_shapes",
     columns: [
-      "shape_id", "shape_pt_lat", "shape_pt_lon", "shape_pt_sequence", "shape_dist_traveled",
+      "shape_id",
+      "shape_pt_lat",
+      "shape_pt_lon",
+      "shape_pt_sequence",
+      "shape_dist_traveled",
     ],
   },
   {
     file: "calendar.txt",
     table: "stage_calendar",
     columns: [
-      "service_id", "monday", "tuesday",
-      "wednesday", "thursday", "friday",
-      "saturday", "sunday", "start_date", "end_date",
+      "service_id",
+      "monday",
+      "tuesday",
+      "wednesday",
+      "thursday",
+      "friday",
+      "saturday",
+      "sunday",
+      "start_date",
+      "end_date",
     ],
   },
   {
@@ -54,6 +68,7 @@ const STAGING = [
   },
 ];
 
+// Inserts parsed GTFS rows into a staging table in batches of 250.
 async function loadStage(client, config, rows) {
   const batchSize = 250;
   for (let start = 0; start < rows.length; start += batchSize) {
@@ -76,6 +91,7 @@ async function loadStage(client, config, rows) {
   }
 }
 
+// Stages a validated GTFS file for review, replacing any earlier pending import.
 async function importGtfs(validatedResult, agencyPrefix) {
   if (!validatedResult?.valid || !validatedResult.tables) {
     throw new Error("GTFS data must be validated before importing");
@@ -118,16 +134,21 @@ async function importGtfs(validatedResult, agencyPrefix) {
        ON CONFLICT (id) DO UPDATE
        SET agency_id = EXCLUDED.agency_id, uploaded_at = EXCLUDED.uploaded_at,
            fare_snapshot_complete = EXCLUDED.fare_snapshot_complete, import_id = EXCLUDED.import_id`,
-      [agencyPrefix]
+      [agencyPrefix],
     );
 
     await client.query(
       "DELETE FROM fare_change_statuses WHERE agency_id = $1",
-      [agencyPrefix]
+      [agencyPrefix],
     );
 
     await client.query("COMMIT");
-    return { status: "pending_review", recordsImported, recordCounts, fareSnapshotComplete: false };
+    return {
+      status: "pending_review",
+      recordsImported,
+      recordCounts,
+      fareSnapshotComplete: false,
+    };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

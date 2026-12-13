@@ -25,7 +25,9 @@ function mockDatabase(t, { rowCount = 1, fail = false } = {}) {
 
 test("deletes the saved route of the logged-in user and returns 204", async (t) => {
   const calls = mockDatabase(t, { rowCount: 1 });
-  const res = await request(app).delete("/api/favorites/12").set("Authorization", "Bearer token-7");
+  const res = await request(app)
+    .delete("/api/favorites/12")
+    .set("Authorization", "Bearer token-7");
 
   assert.strictEqual(res.status, 204);
   const del = calls.find((c) => c.sql.includes("DELETE FROM favorites"));
@@ -35,7 +37,9 @@ test("deletes the saved route of the logged-in user and returns 204", async (t) 
 
 test("returns 404 when the route does not exist or belongs to another user", async (t) => {
   mockDatabase(t, { rowCount: 0 });
-  const res = await request(app).delete("/api/favorites/99").set("Authorization", "Bearer token-7");
+  const res = await request(app)
+    .delete("/api/favorites/99")
+    .set("Authorization", "Bearer token-7");
 
   assert.strictEqual(res.status, 404);
   assert.strictEqual(res.body.error, "Saved route not found");
@@ -47,16 +51,23 @@ test("returns 401 for an unknown token and does not delete anything", async (t) 
     calls.push({ sql, params });
     return { rows: [] };
   });
-  const res = await request(app).delete("/api/favorites/12").set("Authorization", "Bearer bad-token");
+  const res = await request(app)
+    .delete("/api/favorites/12")
+    .set("Authorization", "Bearer bad-token");
 
   assert.strictEqual(res.status, 401);
-  assert.strictEqual(calls.some((c) => c.sql.includes("DELETE FROM favorites")), false);
+  assert.strictEqual(
+    calls.some((c) => c.sql.includes("DELETE FROM favorites")),
+    false,
+  );
 });
 
 test("returns 500 when the database fails", async (t) => {
   mockDatabase(t, { fail: true });
   t.mock.method(console, "error", () => {});
-  const res = await request(app).delete("/api/favorites/12").set("Authorization", "Bearer token-7");
+  const res = await request(app)
+    .delete("/api/favorites/12")
+    .set("Authorization", "Bearer token-7");
 
   assert.strictEqual(res.status, 500);
   assert.strictEqual(res.body.error, "Could not delete saved route.");

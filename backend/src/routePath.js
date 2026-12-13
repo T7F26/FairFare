@@ -3,12 +3,14 @@
 const pool = require("./db");
 const MAX_STOP_SEQUENCE = 2147483647;
 
+// A stop_sequence from the query string, or null when it is not a valid number.
 function parseStopSequence(value) {
   if (!/^\d+$/.test(value)) return null;
   const sequence = Number(value);
   return sequence <= MAX_STOP_SEQUENCE ? sequence : null;
 }
 
+// Reads the "legs" query value (trip:from:to:seq:seq, up to 3 legs) into objects, or null when invalid.
 function parseRoutePathLegs(value) {
   if (typeof value !== "string" || value.length > 11000) return null;
   const specifications = value.split(",");
@@ -26,21 +28,41 @@ function parseRoutePathLegs(value) {
     } catch {
       return null;
     }
-    if (ids.some((id) => !id.trim() || [...id].length > 100 || /[\u0000-\u001f\u007f]/.test(id))) {
+    if (
+      ids.some(
+        (id) =>
+          !id.trim() ||
+          [...id].length > 100 ||
+          /[\u0000-\u001f\u007f]/.test(id),
+      )
+    ) {
       return null;
     }
 
     const [trip_id, from_stop_id, to_stop_id] = ids;
-    const from_sequence = parts.length === 5 ? parseStopSequence(parts[3]) : null;
+    const from_sequence =
+      parts.length === 5 ? parseStopSequence(parts[3]) : null;
     const to_sequence = parts.length === 5 ? parseStopSequence(parts[4]) : null;
-    if (parts.length === 5 && (from_sequence === null || to_sequence === null || from_sequence >= to_sequence)) {
+    if (
+      parts.length === 5 &&
+      (from_sequence === null ||
+        to_sequence === null ||
+        from_sequence >= to_sequence)
+    ) {
       return null;
     }
-    legs.push({ trip_id, from_stop_id, to_stop_id, from_sequence, to_sequence });
+    legs.push({
+      trip_id,
+      from_stop_id,
+      to_stop_id,
+      from_sequence,
+      to_sequence,
+    });
   }
   return legs;
 }
 
+// Returns the stop coordinates along each requested leg, for drawing the route on the map.
 async function getRoutePath(legs) {
   const { rows } = await pool.query(
     `WITH requested AS (
@@ -75,7 +97,7 @@ async function getRoutePath(legs) {
        AND times.stop_sequence BETWEEN bounds.from_sequence AND bounds.to_sequence
      LEFT JOIN stops ON stops.stop_id = times.stop_id
      ORDER BY bounds.leg_index, times.stop_sequence`,
-    [JSON.stringify(legs)]
+    [JSON.stringify(legs)],
   );
 
   const paths = legs.map(({ trip_id, from_stop_id, to_stop_id }) => ({
@@ -84,14 +106,25 @@ async function getRoutePath(legs) {
     to_stop_id,
     stops: [],
   }));
-  for (const { leg_index, stop_sequence, stop_id, stop_name, stop_lat, stop_lon } of rows) {
+  for (const {
+    leg_index,
+    stop_sequence,
+    stop_id,
+    stop_name,
+    stop_lat,
+    stop_lon,
+  } of rows) {
     // PostgreSQL numeric columns arrive as strings. A missing coordinate is not zero.
     const latitude = stop_lat === null ? NaN : Number(stop_lat);
     const longitude = stop_lon === null ? NaN : Number(stop_lon);
     if (!(Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180)) return null;
 
     paths[leg_index - 1].stops.push({
-      stop_id, stop_sequence, stop_name, stop_lat: latitude, stop_lon: longitude,
+      stop_id,
+      stop_sequence,
+      stop_name,
+      stop_lat: latitude,
+      stop_lon: longitude,
     });
   }
 

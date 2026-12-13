@@ -2,8 +2,12 @@
 
 const pool = require("./db");
 
+// Lists the live fares of one agency.
 async function listPublishedFares(agencyId) {
-  if (typeof agencyId !== "string" || !/^[a-z][a-z0-9_]{0,99}$/.test(agencyId)) {
+  if (
+    typeof agencyId !== "string" ||
+    !/^[a-z][a-z0-9_]{0,99}$/.test(agencyId)
+  ) {
     throw new TypeError("A valid agency ID is required");
   }
 
@@ -13,7 +17,7 @@ async function listPublishedFares(agencyId) {
      FROM fares
      WHERE agency_id = $1
      ORDER BY fare_id`,
-    [agencyId]
+    [agencyId],
   );
 
   return result.rows;

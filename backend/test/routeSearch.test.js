@@ -21,10 +21,19 @@ const validSearch = {
 };
 
 const sampleRoute = {
-  agency_1: "ttc", route_1: "1", depart_1: "08:05:00", arrive_1: "08:40:00",
-  agency_2: null, route_2: null, depart_2: null, arrive_2: null,
-  transfer_stop: null, start_stop_name: "Scarborough Centre Station", end_stop_name: "Union Station",
-  total_fare: null, fare_breakdown: []
+  agency_1: "ttc",
+  route_1: "1",
+  depart_1: "08:05:00",
+  arrive_1: "08:40:00",
+  agency_2: null,
+  route_2: null,
+  depart_2: null,
+  arrive_2: null,
+  transfer_stop: null,
+  start_stop_name: "Scarborough Centre Station",
+  end_stop_name: "Union Station",
+  total_fare: null,
+  fare_breakdown: [],
 };
 
 // Replace the database call and remember what the route sent to it.
@@ -55,7 +64,10 @@ function mockSearchWithFares(t, routeRows, fareRows = []) {
 test("searches at the current Toronto time when departure_time is omitted", async (t) => {
   const calls = mockSearch(t, [sampleRoute]);
   const { departure_time: _time, ...search } = validSearch;
-  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-02T12:08:22Z") });
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2026-12-02T12:08:22Z"),
+  });
 
   await request(app).post(SEARCH_URL).send(search).expect(200);
 
@@ -81,7 +93,12 @@ test("returns the routes found for a valid search", async (t) => {
   assert.strictEqual(calls.length, 2);
   assert.match(calls[0].sql, /find_routes/);
   assert.deepStrictEqual(calls[0].params, [
-    43.7756, -79.2579, 43.6453, -79.3806, "08:00:00", "2026-12-02",
+    43.7756,
+    -79.2579,
+    43.6453,
+    -79.3806,
+    "08:00:00",
+    "2026-12-02",
   ]);
 });
 
@@ -118,9 +135,15 @@ test("rejects a search with a missing starting point or destination", async (t) 
 test("preserves a selected departure time when defaulting the date to Toronto", async (t) => {
   const calls = mockSearch(t, [sampleRoute]);
   const { travel_date: _unused, ...search } = validSearch;
-  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-01-02T02:37:45Z") });
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2026-01-02T02:37:45Z"),
+  });
 
-  await request(app).post(SEARCH_URL).send({ ...search, departure_time: "08:15" }).expect(200);
+  await request(app)
+    .post(SEARCH_URL)
+    .send({ ...search, departure_time: "08:15" })
+    .expect(200);
 
   assert.match(calls[0].sql, /find_routes/);
   assert.deepStrictEqual(calls[0].params.slice(4), ["08:15", "2026-01-01"]);
@@ -133,7 +156,10 @@ test("defaults both date and missing departure time in Toronto on a UTC host", a
     if (originalTimeZone === undefined) delete process.env.TZ;
     else process.env.TZ = originalTimeZone;
   });
-  assert.strictEqual(new Intl.DateTimeFormat().resolvedOptions().timeZone, "UTC");
+  assert.strictEqual(
+    new Intl.DateTimeFormat().resolvedOptions().timeZone,
+    "UTC",
+  );
 
   const calls = mockSearch(t, [sampleRoute]);
   const { departure_time: _time, travel_date: _date, ...search } = validSearch;
@@ -151,34 +177,61 @@ test("defaults both date and missing departure time in Toronto on a UTC host", a
     await request(app).post(SEARCH_URL).send(search).expect(200);
 
     assert.match(calls[0].sql, /find_routes/);
-    assert.deepStrictEqual(calls[0].params.slice(4), [torontoTime, torontoDate], instant);
+    assert.deepStrictEqual(
+      calls[0].params.slice(4),
+      [torontoTime, torontoDate],
+      instant,
+    );
   }
 });
 
 test("defaults empty departure times while preserving an explicit travel date", async (t) => {
   const calls = mockSearch(t, [sampleRoute]);
   const { departure_time: _time, ...search } = validSearch;
-  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-07-02T16:25:17Z") });
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2026-07-02T16:25:17Z"),
+  });
 
   for (const departure_time of ["", "  ", null]) {
     calls.length = 0;
-    await request(app).post(SEARCH_URL).send({ ...search, departure_time }).expect(200);
+    await request(app)
+      .post(SEARCH_URL)
+      .send({ ...search, departure_time })
+      .expect(200);
 
     assert.match(calls[0].sql, /find_routes/);
-    assert.deepStrictEqual(calls[0].params.slice(4), ["12:25:17", validSearch.travel_date]);
+    assert.deepStrictEqual(calls[0].params.slice(4), [
+      "12:25:17",
+      validSearch.travel_date,
+    ]);
   }
 });
 
 test("rejects malformed departure times before reading the database", async (t) => {
   const calls = mockSearch(t, [sampleRoute]);
 
-  for (const departure_time of [":00", "08", "24:00", "12:60", "08:30:60", "08:30Z", 830, true, []]) {
+  for (const departure_time of [
+    ":00",
+    "08",
+    "24:00",
+    "12:60",
+    "08:30:60",
+    "08:30Z",
+    830,
+    true,
+    [],
+  ]) {
     const response = await request(app)
       .post(SEARCH_URL)
       .send({ ...validSearch, departure_time, category_id: 5 })
       .expect(400);
 
-    assert.strictEqual(response.body.code, "INVALID_DEPARTURE_TIME", JSON.stringify(departure_time));
+    assert.strictEqual(
+      response.body.code,
+      "INVALID_DEPARTURE_TIME",
+      JSON.stringify(departure_time),
+    );
   }
   assert.strictEqual(calls.length, 0);
 });
@@ -198,8 +251,14 @@ test("returns SEARCH_FAILED when the database search fails", async (t) => {
 
 test("picks adult PRESTO fare and charges first agency for One Fare transfers", async (t) => {
   const transferRoute = {
-    agency_1: "miway", route_1: "10", depart_1: "08:05:00", arrive_1: "08:40:00",
-    agency_2: "ttc", route_2: "1", depart_2: "08:45:00", arrive_2: "09:15:00",
+    agency_1: "miway",
+    route_1: "10",
+    depart_1: "08:05:00",
+    arrive_1: "08:40:00",
+    agency_2: "ttc",
+    route_2: "1",
+    depart_2: "08:45:00",
+    arrive_2: "09:15:00",
     transfer_stop: "Islington Station",
     start_stop_name: "Square One",
     end_stop_name: "Yonge-Bloor Station",
@@ -207,9 +266,24 @@ test("picks adult PRESTO fare and charges first agency for One Fare transfers", 
   };
 
   const fares = [
-    { fare_id: "ttc_youth", agency_id: "ttc", price: "2.30", payment_method: 0 },
-    { fare_id: "ttc_adult_presto", agency_id: "ttc", price: "3.30", payment_method: 0 },
-    { fare_id: "miway_adult_presto", agency_id: "miway", price: "3.10", payment_method: 0 },
+    {
+      fare_id: "ttc_youth",
+      agency_id: "ttc",
+      price: "2.30",
+      payment_method: 0,
+    },
+    {
+      fare_id: "ttc_adult_presto",
+      agency_id: "ttc",
+      price: "3.30",
+      payment_method: 0,
+    },
+    {
+      fare_id: "miway_adult_presto",
+      agency_id: "miway",
+      price: "3.10",
+      payment_method: 0,
+    },
   ];
 
   mockSearchWithFares(t, [transferRoute], fares);
@@ -222,8 +296,14 @@ test("picks adult PRESTO fare and charges first agency for One Fare transfers", 
 
 test("charges GO Transit fare when GO is one of the One Fare agencies", async (t) => {
   const goTransferRoute = {
-    agency_1: "ttc", route_1: "1", depart_1: "08:05:00", arrive_1: "08:30:00",
-    agency_2: "gotransit", route_2: "LW", depart_2: "08:35:00", arrive_2: "09:05:00",
+    agency_1: "ttc",
+    route_1: "1",
+    depart_1: "08:05:00",
+    arrive_1: "08:30:00",
+    agency_2: "gotransit",
+    route_2: "LW",
+    depart_2: "08:35:00",
+    arrive_2: "09:05:00",
     transfer_stop: "Union Station",
     start_stop_name: "Bloor-Yonge Station",
     end_stop_name: "Exhibition GO",
@@ -231,8 +311,18 @@ test("charges GO Transit fare when GO is one of the One Fare agencies", async (t
   };
 
   const fares = [
-    { fare_id: "ttc_adult_presto", agency_id: "ttc", price: "3.30", payment_method: 0 },
-    { fare_id: "go_adult_presto", agency_id: "gotransit", price: "6.40", payment_method: 0 },
+    {
+      fare_id: "ttc_adult_presto",
+      agency_id: "ttc",
+      price: "3.30",
+      payment_method: 0,
+    },
+    {
+      fare_id: "go_adult_presto",
+      agency_id: "gotransit",
+      price: "6.40",
+      payment_method: 0,
+    },
   ];
 
   mockSearchWithFares(t, [goTransferRoute], fares);
@@ -245,8 +335,14 @@ test("charges GO Transit fare when GO is one of the One Fare agencies", async (t
 
 test("charges one fare when both legs use the same agency", async (t) => {
   const sameAgencyRoute = {
-    agency_1: "ttc", route_1: "1", depart_1: "08:05:00", arrive_1: "08:30:00",
-    agency_2: "ttc", route_2: "2", depart_2: "08:35:00", arrive_2: "09:00:00",
+    agency_1: "ttc",
+    route_1: "1",
+    depart_1: "08:05:00",
+    arrive_1: "08:30:00",
+    agency_2: "ttc",
+    route_2: "2",
+    depart_2: "08:35:00",
+    arrive_2: "09:00:00",
     transfer_stop: "Bloor-Yonge Station",
     start_stop_name: "Finch Station",
     end_stop_name: "Kennedy Station",
@@ -254,7 +350,12 @@ test("charges one fare when both legs use the same agency", async (t) => {
   };
 
   const fares = [
-    { fare_id: "ttc_adult_presto", agency_id: "ttc", price: "3.30", payment_method: 0 },
+    {
+      fare_id: "ttc_adult_presto",
+      agency_id: "ttc",
+      price: "3.30",
+      payment_method: 0,
+    },
   ];
 
   mockSearchWithFares(t, [sameAgencyRoute], fares);
@@ -267,8 +368,14 @@ test("charges one fare when both legs use the same agency", async (t) => {
 
 test("returns null total_fare when a leg has no fare", async (t) => {
   const missingFareRoute = {
-    agency_1: "ttc", route_1: "1", depart_1: "08:05:00", arrive_1: "08:30:00",
-    agency_2: "yrt", route_2: "99", depart_2: "08:35:00", arrive_2: "09:10:00",
+    agency_1: "ttc",
+    route_1: "1",
+    depart_1: "08:05:00",
+    arrive_1: "08:30:00",
+    agency_2: "yrt",
+    route_2: "99",
+    depart_2: "08:35:00",
+    arrive_2: "09:10:00",
     transfer_stop: "Finch Station",
     start_stop_name: "Union Station",
     end_stop_name: "Richmond Hill Centre",
@@ -276,7 +383,12 @@ test("returns null total_fare when a leg has no fare", async (t) => {
   };
 
   const fares = [
-    { fare_id: "ttc_adult_presto", agency_id: "ttc", price: "3.30", payment_method: 0 },
+    {
+      fare_id: "ttc_adult_presto",
+      agency_id: "ttc",
+      price: "3.30",
+      payment_method: 0,
+    },
   ];
 
   mockSearchWithFares(t, [missingFareRoute], fares);
@@ -288,11 +400,18 @@ test("returns null total_fare when a leg has no fare", async (t) => {
 });
 
 // Rider category discounts (See Total Fare): route rows, fares, and the category's discounts.
-function mockSearchWithDiscounts(t, routeRows, fareRows, discountRows, knownCategory = true) {
+function mockSearchWithDiscounts(
+  t,
+  routeRows,
+  fareRows,
+  discountRows,
+  knownCategory = true,
+) {
   const calls = [];
   t.mock.method(pool, "query", async (sql, params) => {
     calls.push({ sql, params });
-    if (/FROM rider_categories/i.test(sql)) return { rows: knownCategory ? [{ "?column?": 1 }] : [] };
+    if (/FROM rider_categories/i.test(sql))
+      return { rows: knownCategory ? [{ "?column?": 1 }] : [] };
     if (/FROM agency_discounts/i.test(sql)) return { rows: discountRows };
     if (/FROM fares/i.test(sql)) return { rows: fareRows };
     return { rows: routeRows };
@@ -302,8 +421,18 @@ function mockSearchWithDiscounts(t, routeRows, fareRows, discountRows, knownCate
 
 const ttcOnlyRoute = { ...sampleRoute, total_fare: null };
 const ttcAndMiwayFares = [
-  { fare_id: "ttc_adult_presto", agency_id: "ttc", price: "3.30", payment_method: 0 },
-  { fare_id: "miway_adult_presto", agency_id: "miway", price: "3.50", payment_method: 0 },
+  {
+    fare_id: "ttc_adult_presto",
+    agency_id: "ttc",
+    price: "3.30",
+    payment_method: 0,
+  },
+  {
+    fare_id: "miway_adult_presto",
+    agency_id: "miway",
+    price: "3.50",
+    payment_method: 0,
+  },
 ];
 
 test("applies the Low-Income discount to a TTC-only total", async (t) => {
@@ -311,12 +440,16 @@ test("applies the Low-Income discount to a TTC-only total", async (t) => {
     { agency_id: "ttc", discount_percentage: "36.36" },
   ]);
 
-  const response = await request(app).post(SEARCH_URL).send({ ...validSearch, category_id: 6 });
+  const response = await request(app)
+    .post(SEARCH_URL)
+    .send({ ...validSearch, category_id: 6 });
 
   assert.strictEqual(response.status, 200);
   // $3.30 adult PRESTO fare with 36.36% off = $2.10, the TTC Fair Pass fare.
   assert.strictEqual(response.body.routes[0].total_fare, 2.1);
-  const discountCall = calls.find((call) => /FROM agency_discounts/i.test(call.sql));
+  const discountCall = calls.find((call) =>
+    /FROM agency_discounts/i.test(call.sql),
+  );
   assert.deepStrictEqual(discountCall.params, [6]);
 });
 
@@ -335,8 +468,12 @@ test("uses the adult fare when no rider category is sent", async (t) => {
 test("applies the first agency's discount on a One Fare transfer", async (t) => {
   const miwayToTtc = {
     ...sampleRoute,
-    agency_1: "miway", route_1: "10",
-    agency_2: "ttc", route_2: "2", depart_2: "08:50:00", arrive_2: "09:10:00",
+    agency_1: "miway",
+    route_1: "10",
+    agency_2: "ttc",
+    route_2: "2",
+    depart_2: "08:50:00",
+    arrive_2: "09:10:00",
     transfer_stop: "Islington Station",
     total_fare: null,
   };
@@ -345,7 +482,9 @@ test("applies the first agency's discount on a One Fare transfer", async (t) => 
     { agency_id: "ttc", discount_percentage: "36.36" },
   ]);
 
-  const response = await request(app).post(SEARCH_URL).send({ ...validSearch, category_id: 6 });
+  const response = await request(app)
+    .post(SEARCH_URL)
+    .send({ ...validSearch, category_id: 6 });
 
   assert.strictEqual(response.status, 200);
   // The trip starts on MiWay, so the rider pays MiWay's Low-Income fare: $3.50 with 50% off.
@@ -353,12 +492,19 @@ test("applies the first agency's discount on a One Fare transfer", async (t) => 
 });
 
 test("shows a free fare when the category rides free (Senior on MiWay)", async (t) => {
-  const miwayOnly = { ...sampleRoute, agency_1: "miway", route_1: "10", total_fare: null };
+  const miwayOnly = {
+    ...sampleRoute,
+    agency_1: "miway",
+    route_1: "10",
+    total_fare: null,
+  };
   mockSearchWithDiscounts(t, [miwayOnly], ttcAndMiwayFares, [
     { agency_id: "miway", discount_percentage: "100.00" },
   ]);
 
-  const response = await request(app).post(SEARCH_URL).send({ ...validSearch, category_id: 5 });
+  const response = await request(app)
+    .post(SEARCH_URL)
+    .send({ ...validSearch, category_id: 5 });
 
   assert.strictEqual(response.status, 200);
   assert.strictEqual(response.body.routes[0].total_fare, 0);
@@ -366,42 +512,68 @@ test("shows a free fare when the category rides free (Senior on MiWay)", async (
 
 test("uses Senior for the current guest search without persisting it (#52)", async (t) => {
   const seniorCategoryId = 5;
-  const calls = mockSearchWithDiscounts(t, [ttcOnlyRoute], [ttcAndMiwayFares[0]], [
-    { agency_id: "ttc", discount_percentage: "31.82", category_name: "Senior" },
-  ]);
+  const calls = mockSearchWithDiscounts(
+    t,
+    [ttcOnlyRoute],
+    [ttcAndMiwayFares[0]],
+    [
+      {
+        agency_id: "ttc",
+        discount_percentage: "31.82",
+        category_name: "Senior",
+      },
+    ],
+  );
   const connect = t.mock.method(pool, "connect", async () => {
     assert.fail("Guest searches do not open a separate database client");
   });
 
-  const seniorSearch = await request(app).post(SEARCH_URL)
-    .send({ ...validSearch, category_id: seniorCategoryId }).expect(200);
+  const seniorSearch = await request(app)
+    .post(SEARCH_URL)
+    .send({ ...validSearch, category_id: seniorCategoryId })
+    .expect(200);
   assert.strictEqual(seniorSearch.body.routes[0].total_fare, 2.25);
   assert.strictEqual(seniorSearch.headers["set-cookie"], undefined);
 
-  const nextGuestSearch = await request(app).post(SEARCH_URL).send(validSearch).expect(200);
+  const nextGuestSearch = await request(app)
+    .post(SEARCH_URL)
+    .send(validSearch)
+    .expect(200);
   assert.strictEqual(nextGuestSearch.body.routes[0].total_fare, 3.3);
   assert.strictEqual(nextGuestSearch.headers["set-cookie"], undefined);
 
   const searchQuery = "SELECT * FROM find_routes($1, $2, $3, $4, $5, $6)";
-  const fareQuery = "SELECT fare_id, price, payment_method, agency_id FROM fares WHERE agency_id = ANY($1) ORDER BY fare_id ASC";
-  assert.deepStrictEqual(calls.map(({ sql }) => sql.trim().replace(/\s+/g, " ")), [
-    "SELECT 1 FROM rider_categories WHERE category_id = $1",
-    searchQuery,
-    "SELECT d.agency_id, d.discount_percentage, c.category_name FROM agency_discounts d JOIN rider_categories c ON c.category_id = d.category_id WHERE d.category_id = $1",
-    fareQuery,
-    searchQuery,
-    fareQuery,
-  ]);
+  const fareQuery =
+    "SELECT fare_id, price, payment_method, agency_id FROM fares WHERE agency_id = ANY($1) ORDER BY fare_id ASC";
+  assert.deepStrictEqual(
+    calls.map(({ sql }) => sql.trim().replace(/\s+/g, " ")),
+    [
+      "SELECT 1 FROM rider_categories WHERE category_id = $1",
+      searchQuery,
+      "SELECT d.agency_id, d.discount_percentage, c.category_name FROM agency_discounts d JOIN rider_categories c ON c.category_id = d.category_id WHERE d.category_id = $1",
+      fareQuery,
+      searchQuery,
+      fareQuery,
+    ],
+  );
   assert.deepStrictEqual(calls[0].params, [seniorCategoryId]);
   assert.deepStrictEqual(calls[2].params, [seniorCategoryId]);
   assert.strictEqual(connect.mock.callCount(), 0);
 });
 
 test("rejects an unknown rider category without running the search", async (t) => {
-  const calls = mockSearchWithDiscounts(t, [ttcOnlyRoute], ttcAndMiwayFares, [], false);
+  const calls = mockSearchWithDiscounts(
+    t,
+    [ttcOnlyRoute],
+    ttcAndMiwayFares,
+    [],
+    false,
+  );
 
   for (const categoryId of [999, "abc", -1]) {
-    const response = await request(app).post(SEARCH_URL).send({ ...validSearch, category_id: categoryId });
+    const response = await request(app)
+      .post(SEARCH_URL)
+      .send({ ...validSearch, category_id: categoryId });
     assert.strictEqual(response.status, 400, `category ${categoryId}`);
     assert.strictEqual(response.body.code, "INVALID_CATEGORY");
   }
@@ -411,8 +583,21 @@ test("rejects an unknown rider category without running the search", async (t) =
 test("rejects malformed and out-of-range category IDs without querying PostgreSQL", async (t) => {
   const calls = mockSearch(t, [sampleRoute]);
 
-  for (const categoryId of [true, [5], {}, 0, -1, 2.5, "1e0", " ", 2147483648, "2147483648"]) {
-    const response = await request(app).post(SEARCH_URL).send({ ...validSearch, category_id: categoryId });
+  for (const categoryId of [
+    true,
+    [5],
+    {},
+    0,
+    -1,
+    2.5,
+    "1e0",
+    " ",
+    2147483648,
+    "2147483648",
+  ]) {
+    const response = await request(app)
+      .post(SEARCH_URL)
+      .send({ ...validSearch, category_id: categoryId });
     assert.strictEqual(response.status, 400, JSON.stringify(categoryId));
     assert.strictEqual(response.body.code, "INVALID_CATEGORY");
   }
@@ -428,55 +613,100 @@ test("applyDiscount rounds the discounted fare to cents", () => {
 
 test("sorts by fewest transfers, then by lowest fare as a tie-breaker", async (t) => {
   const routes = [
-    { agency_1: 'ttc', agency_2: 'miway', route_1: '1', route_2: '2' }, 
-    { agency_1: 'ttc', agency_mid: 'miway', agency_2: 'gotransit', route_1: '1', route_2: '3' },
-    { agency_1: 'miway', agency_2: 'yrt', route_1: '1', route_2: '4' }, 
-    { agency_1: 'ttc', route_1: '1' }, 
+    { agency_1: "ttc", agency_2: "miway", route_1: "1", route_2: "2" },
+    {
+      agency_1: "ttc",
+      agency_mid: "miway",
+      agency_2: "gotransit",
+      route_1: "1",
+      route_2: "3",
+    },
+    { agency_1: "miway", agency_2: "yrt", route_1: "1", route_2: "4" },
+    { agency_1: "ttc", route_1: "1" },
   ];
 
   const fares = [
-    { agency_id: 'ttc', fare_id: 'ttc_adult', price: '3.30', payment_method: '0' },
-    { agency_id: 'miway', fare_id: 'miway_adult', price: '3.50', payment_method: '0' },
-    { agency_id: 'yrt', fare_id: 'yrt_adult', price: '4.00', payment_method: '0' },
-    { agency_id: 'gotransit', fare_id: 'go_adult', price: '6.40', payment_method: '0' },
+    {
+      agency_id: "ttc",
+      fare_id: "ttc_adult",
+      price: "3.30",
+      payment_method: "0",
+    },
+    {
+      agency_id: "miway",
+      fare_id: "miway_adult",
+      price: "3.50",
+      payment_method: "0",
+    },
+    {
+      agency_id: "yrt",
+      fare_id: "yrt_adult",
+      price: "4.00",
+      payment_method: "0",
+    },
+    {
+      agency_id: "gotransit",
+      fare_id: "go_adult",
+      price: "6.40",
+      payment_method: "0",
+    },
   ];
-  
+
   mockSearchWithFares(t, routes, fares);
 
-  const response = await request(app).post(SEARCH_URL).send({ 
-    ...validSearch, 
-    sort_by: 'fewest-transfers'
-  });
+  const response = await request(app)
+    .post(SEARCH_URL)
+    .send({
+      ...validSearch,
+      sort_by: "fewest-transfers",
+    });
 
   assert.strictEqual(response.status, 200);
-  
+
   assert.strictEqual(response.body.routes[0].transfer_count, 0);
-  assert.strictEqual(response.body.routes[0].total_fare, 3.30);
+  assert.strictEqual(response.body.routes[0].total_fare, 3.3);
 
   assert.strictEqual(response.body.routes[1].transfer_count, 1);
-  assert.strictEqual(response.body.routes[1].total_fare, 3.30);
+  assert.strictEqual(response.body.routes[1].total_fare, 3.3);
 
   assert.strictEqual(response.body.routes[2].transfer_count, 1);
-  assert.strictEqual(response.body.routes[2].total_fare, 3.50);
+  assert.strictEqual(response.body.routes[2].total_fare, 3.5);
 
   assert.strictEqual(response.body.routes[3].transfer_count, 2);
-  assert.strictEqual(response.body.routes[3].total_fare, 6.40);
+  assert.strictEqual(response.body.routes[3].total_fare, 6.4);
 });
 test("sends vehicle types (Bus/Train) for each leg", async (t) => {
   const multiRoute = {
-    agency_1: "ttc", route_1: "16", route_type_1: 3, 
-    depart_1: "08:00:00", arrive_1: "08:20:00",
-    agency_2: "gotransit", route_2: "LW", route_type_2: 2, 
-    depart_2: "08:30:00", arrive_2: "09:00:00",
+    agency_1: "ttc",
+    route_1: "16",
+    route_type_1: 3,
+    depart_1: "08:00:00",
+    arrive_1: "08:20:00",
+    agency_2: "gotransit",
+    route_2: "LW",
+    route_type_2: 2,
+    depart_2: "08:30:00",
+    arrive_2: "09:00:00",
     start_stop_name: "Scarborough Centre",
     end_stop_name: "Union Station",
     transfer_stop: "Union Station",
-    total_fare: null, fare_breakdown: []
+    total_fare: null,
+    fare_breakdown: [],
   };
 
   const fares = [
-    { fare_id: "ttc_adult", agency_id: "ttc", price: "3.30", payment_method: 0 },
-    { fare_id: "go_adult", agency_id: "gotransit", price: "6.40", payment_method: 0 },
+    {
+      fare_id: "ttc_adult",
+      agency_id: "ttc",
+      price: "3.30",
+      payment_method: 0,
+    },
+    {
+      fare_id: "go_adult",
+      agency_id: "gotransit",
+      price: "6.40",
+      payment_method: 0,
+    },
   ];
   mockSearchWithFares(t, [multiRoute], fares);
   const response = await request(app).post(SEARCH_URL).send(validSearch);
@@ -508,19 +738,27 @@ test("sends vehicle types for all three rides including the middle ride #191", a
     start_stop_name: "Scarborough Centre",
     end_stop_name: "Union Station",
     transfer_stop_1: "Square One",
-    transfer_stop_2: "Port Credit GO"
+    transfer_stop_2: "Port Credit GO",
   };
 
   const fares = [
-    { fare_id: "ttc_adult", agency_id: "ttc", price: "3.30", payment_method: 0 },
-    { fare_id: "go_adult", agency_id: "gotransit", price: "6.40", payment_method: 0 }
+    {
+      fare_id: "ttc_adult",
+      agency_id: "ttc",
+      price: "3.30",
+      payment_method: 0,
+    },
+    {
+      fare_id: "go_adult",
+      agency_id: "gotransit",
+      price: "6.40",
+      payment_method: 0,
+    },
   ];
 
   mockSearchWithFares(t, [route], fares);
 
-  const response = await request(app)
-    .post(SEARCH_URL)
-    .send(validSearch);
+  const response = await request(app).post(SEARCH_URL).send(validSearch);
 
   assert.strictEqual(response.status, 200);
 
@@ -544,7 +782,7 @@ test("converts Streetcar and Subway train and handles unknown vehicle types #191
       depart_1: "08:00:00",
       arrive_1: "08:20:00",
       start_stop_name: "Spadina",
-      end_stop_name: "Union Station"
+      end_stop_name: "Union Station",
     },
     {
       agency_1: "ttc",
@@ -553,7 +791,7 @@ test("converts Streetcar and Subway train and handles unknown vehicle types #191
       depart_1: "08:30:00",
       arrive_1: "08:50:00",
       start_stop_name: "Finch",
-      end_stop_name: "Union Station"
+      end_stop_name: "Union Station",
     },
     {
       agency_1: "ttc",
@@ -562,19 +800,22 @@ test("converts Streetcar and Subway train and handles unknown vehicle types #191
       depart_1: "09:00:00",
       arrive_1: "09:20:00",
       start_stop_name: "Unknown Stop",
-      end_stop_name: "Union Station"
-    }
+      end_stop_name: "Union Station",
+    },
   ];
 
   const fares = [
-    { fare_id: "ttc_adult", agency_id: "ttc", price: "3.30", payment_method: 0 }
+    {
+      fare_id: "ttc_adult",
+      agency_id: "ttc",
+      price: "3.30",
+      payment_method: 0,
+    },
   ];
 
   mockSearchWithFares(t, routes, fares);
 
-  const response = await request(app)
-    .post(SEARCH_URL)
-    .send(validSearch);
+  const response = await request(app).post(SEARCH_URL).send(validSearch);
 
   assert.strictEqual(response.status, 200);
 
@@ -584,16 +825,16 @@ test("converts Streetcar and Subway train and handles unknown vehicle types #191
 
   assert.strictEqual(
     results.find((route) => route.route_1 === "510").type_1,
-    "Streetcar"
+    "Streetcar",
   );
 
   assert.strictEqual(
     results.find((route) => route.route_1 === "1").type_1,
-    "Subway train"
+    "Subway train",
   );
 
   assert.strictEqual(
     results.find((route) => route.route_1 === "999").type_1,
-    "Unknown"
+    "Unknown",
   );
 });

@@ -16,7 +16,11 @@ const gtfs = require("./validation/gtfs");
 const gtfsImport = require("./gtfsImport");
 const fareChanges = require("./fareChanges");
 const riderCategories = require("./riderCategories");
-const { attachRouteFares, compareRoutesByLowestFare, markCheapestRoutes } = require("./routeFare");
+const {
+  attachRouteFares,
+  compareRoutesByLowestFare,
+  markCheapestRoutes,
+} = require("./routeFare");
 const { estimateTaxiFare } = require("./taxiEstimate");
 const fareTestRunner = require("./fareTestRunner");
 const routePath = require("./routePath");
@@ -36,13 +40,16 @@ const DEPARTURE_TIME_FORMAT = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
 
 const app = express();
 
-// TODO: Add authentication and admin authorization
+// Note: Admin Log In is in the backlog. Add authentication and admin authorization
 // before enabling this endpoint in production.
-// GTFS ZIP upload configuration (50 MB maximum)
+const MAX_UPLOAD_MB = 50;
+const BYTES_PER_MB = 1024 * 1024;
+
+// GTFS ZIP upload configuration
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 50 * 1024 * 1024,
+    fileSize: MAX_UPLOAD_MB * BYTES_PER_MB,
     files: 1,
     fields: 1,
   },
@@ -105,34 +112,41 @@ app.get("/api/rider-categories", async (req, res) => {
   }
 });
 
-// TODO: Restore administrator authentication and authorization when login is implemented.
-app.patch("/api/admin/rider-categories/:categoryId/discounts/:agencyId", async (req, res) => {
-  // Enable unauthenticated writes only on an access-controlled test deployment.
-  if (process.env.FAIRFARE_ENABLE_TEST_DISCOUNT_WRITES !== "true") {
-    return res.status(503).json({
-      code: "DISCOUNT_TEST_WRITES_DISABLED",
-      message: "Discount editing is disabled outside the test deployment.",
-    });
-  }
-
-  try {
-    const discount = await riderCategories.updateRiderDiscount(
-      req.params.categoryId,
-      req.params.agencyId,
-      req.body?.discount_percentage
-    );
-    return res.status(200).json({ ...discount, message: `${discount.category_name} updated` });
-  } catch (error) {
-    if (error.statusCode) {
-      return res.status(error.statusCode).json({ code: error.code, message: error.message });
+// Note: restore administrator authentication and authorization when Admin Log In is built.
+app.patch(
+  "/api/admin/rider-categories/:categoryId/discounts/:agencyId",
+  async (req, res) => {
+    // Enable unauthenticated writes only on an access-controlled test deployment.
+    if (process.env.FAIRFARE_ENABLE_TEST_DISCOUNT_WRITES !== "true") {
+      return res.status(503).json({
+        code: "DISCOUNT_TEST_WRITES_DISABLED",
+        message: "Discount editing is disabled outside the test deployment.",
+      });
     }
-    console.error("Updating rider discount failed:", error);
-    return res.status(500).json({
-      code: "DISCOUNT_UPDATE_FAILED",
-      message: "Could not update the discount.",
-    });
-  }
-});
+
+    try {
+      const discount = await riderCategories.updateRiderDiscount(
+        req.params.categoryId,
+        req.params.agencyId,
+        req.body?.discount_percentage,
+      );
+      return res
+        .status(200)
+        .json({ ...discount, message: `${discount.category_name} updated` });
+    } catch (error) {
+      if (error.statusCode) {
+        return res
+          .status(error.statusCode)
+          .json({ code: error.code, message: error.message });
+      }
+      console.error("Updating rider discount failed:", error);
+      return res.status(500).json({
+        code: "DISCOUNT_UPDATE_FAILED",
+        message: "Could not update the discount.",
+      });
+    }
+  },
+);
 
 // GTFS Upload and Import - Issue #16
 app.post("/api/admin/import", (req, res) => {
@@ -142,7 +156,7 @@ app.post("/api/admin/import", (req, res) => {
       if (uploadError.code === "LIMIT_FILE_SIZE") {
         return res.status(413).json({
           code: "FILE_TOO_LARGE",
-          message: "File is too large. Maximum size is 50 MB.",
+          message: `File is too large. Maximum size is ${MAX_UPLOAD_MB} MB.`,
         });
       }
       return res.status(400).json({
@@ -176,7 +190,7 @@ app.post("/api/admin/import", (req, res) => {
       // Check that the selected agency exists in the database
       const agencyResult = await pool.query(
         "SELECT agency_id, agency_name FROM agencies WHERE agency_id = $1",
-        [agencyId]
+        [agencyId],
       );
       if (agencyResult.rowCount === 0) {
         return res.status(400).json({
@@ -195,9 +209,15 @@ app.post("/api/admin/import", (req, res) => {
         return (
           agencies.length > 0 &&
           agencies.every((agency) => {
-            const fileAgencyId = String(agency.agency_id || "").trim().toLowerCase();
-            const fileAgencyName = String(agency.agency_name || "").trim().toLowerCase();
-            return fileAgencyId === agencyId || validNames.includes(fileAgencyName);
+            const fileAgencyId = String(agency.agency_id || "")
+              .trim()
+              .toLowerCase();
+            const fileAgencyName = String(agency.agency_name || "")
+              .trim()
+              .toLowerCase();
+            return (
+              fileAgencyId === agencyId || validNames.includes(fileAgencyName)
+            );
           })
         );
       };
@@ -213,7 +233,10 @@ app.post("/api/admin/import", (req, res) => {
       return res.status(200).json({ valid: true, ...imported });
     } catch (error) {
       // GTFS validation errors (not GTFS, wrong agency, etc.)
-      if (typeof error.toJSON === "function" && typeof error.code === "string") {
+      if (
+        typeof error.toJSON === "function" &&
+        typeof error.code === "string"
+      ) {
         return res.status(400).json(error.toJSON());
       }
 
@@ -248,7 +271,7 @@ app.patch("/api/admin/fare-changes/:fareId/status", async (req, res) => {
     const result = await fareChanges.setFareChangeStatus(
       req.params.fareId,
       req.body?.status,
-      reason
+      reason,
     );
     return res.status(200).json(result);
   } catch (error) {
@@ -293,32 +316,48 @@ app.post("/api/admin/fare-changes/publish", async (req, res) => {
 
 app.post("/api/admin/schedules/publish", async (req, res) => {
   const importId = req.body?.importId;
-  if (typeof importId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(importId)) {
-    return res.status(400).json({ code: "INVALID_IMPORT_ID", message: "A valid import ID is required." });
+  if (
+    typeof importId !== "string" ||
+    !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(importId)
+  ) {
+    return res.status(400).json({
+      code: "INVALID_IMPORT_ID",
+      message: "A valid import ID is required.",
+    });
   }
 
   try {
-    const { rows: [{ agency_id: agencyId }] } = await pool.query(
-      "SELECT publish_schedule($1::uuid) AS agency_id", [importId]
-    );
+    const {
+      rows: [{ agency_id: agencyId }],
+    } = await pool.query("SELECT publish_schedule($1::uuid) AS agency_id", [
+      importId,
+    ]);
     return res.status(200).json({ status: "published", agencyId });
   } catch (error) {
     if (error.code === "P0002") {
-      return res.status(404).json({ code: "NO_PENDING_IMPORT", message: "No pending GTFS import found." });
+      return res.status(404).json({
+        code: "NO_PENDING_IMPORT",
+        message: "No pending GTFS import found.",
+      });
     }
     if (error.code === "FF001") {
       return res.status(409).json({
         code: "IMPORT_REPLACED",
-        message: "The pending import changed. Review the latest import before publishing.",
+        message:
+          "The pending import changed. Review the latest import before publishing.",
       });
     }
     if (error.code === "FF002") {
       return res.status(409).json({
-        code: "SCHEDULE_NOT_PUBLISHABLE", message: "No schedule-only import is ready to publish.",
+        code: "SCHEDULE_NOT_PUBLISHABLE",
+        message: "No schedule-only import is ready to publish.",
       });
     }
     console.error("Publishing schedule failed:", error);
-    return res.status(500).json({ code: "SCHEDULE_PUBLISH_FAILED", message: "Could not publish schedule data." });
+    return res.status(500).json({
+      code: "SCHEDULE_PUBLISH_FAILED",
+      message: "Could not publish schedule data.",
+    });
   }
 });
 
@@ -362,8 +401,10 @@ app.post("/api/fare-tests", async (req, res) => {
       official_fare,
     } = req.body;
 
-    const cleanOriginStopId = typeof origin_stop_id === "string" ? origin_stop_id.trim() : "";
-    const cleanDestinationStopId = typeof destination_stop_id === "string" ? destination_stop_id.trim() : "";
+    const cleanOriginStopId =
+      typeof origin_stop_id === "string" ? origin_stop_id.trim() : "";
+    const cleanDestinationStopId =
+      typeof destination_stop_id === "string" ? destination_stop_id.trim() : "";
     const parsedCategoryId = Number(category_id);
     const parsedPaymentMethod = Number(payment_method);
 
@@ -389,7 +430,9 @@ app.post("/api/fare-tests", async (req, res) => {
       !Number.isFinite(parsedOfficialFare) ||
       parsedOfficialFare < 0
     ) {
-      return res.status(400).json({ error: "Missing or invalid fare test fields." });
+      return res
+        .status(400)
+        .json({ error: "Missing or invalid fare test fields." });
     }
 
     const result = await pool.query(
@@ -409,13 +452,15 @@ app.post("/api/fare-tests", async (req, res) => {
         cleanDestinationStopId,
         parsedPaymentMethod,
         parsedOfficialFare,
-      ]
+      ],
     );
 
     return res.status(201).json(result.rows[0]);
   } catch (error) {
     if (error && error.code === "23503") {
-      return res.status(400).json({ error: "Invalid category or stop reference." });
+      return res
+        .status(400)
+        .json({ error: "Invalid category or stop reference." });
     }
     console.error("Saving fare test failed:", error);
     return res.status(500).json({ error: "Could not save fare test." });
@@ -448,7 +493,7 @@ app.post("/api/fare-tests/:id/run", async (req, res) => {
 app.post("/api/fare-tests/run-all", async (req, res) => {
   try {
     const saved = await pool.query(
-      "SELECT test_id FROM fare_test ORDER BY test_id"
+      "SELECT test_id FROM fare_test ORDER BY test_id",
     );
 
     const ids = saved.rows.map((row) => row.test_id);
@@ -462,9 +507,7 @@ app.post("/api/fare-tests/run-all", async (req, res) => {
       }
     };
 
-    await Promise.all(
-      Array.from({ length: Math.min(4, ids.length) }, worker)
-    );
+    await Promise.all(Array.from({ length: Math.min(4, ids.length) }, worker));
 
     return res.status(200).json({ results });
   } catch (error) {
@@ -483,7 +526,7 @@ app.get("/api/stops/search", async (req, res) => {
        FROM stops
        WHERE stop_name ILIKE $1
        LIMIT 5`,
-      [`%${query}%`]
+      [`%${query}%`],
     );
 
     res.json(result.rows);
@@ -492,105 +535,137 @@ app.get("/api/stops/search", async (req, res) => {
     res.status(500).json({ error: "Failed to search stops" });
   }
 });
-app.post("/api/auth/signup", async(req,res)=>{
-  try{
-    const{email, password} =req.body;
-    if(!email || !password){
-      return res.status(400).json({error: "Email and password are required."});
+app.post("/api/auth/signup", async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res
+        .status(400)
+        .json({ error: "Email and password are required." });
     }
-    const existing = await pool.query("SELECT user_id FROM users WHERE email = $1", [email]);
-    if(existing.rows.length > 0){
-      return res.status(409).json({error: "This email is already registered"});
+    const existing = await pool.query(
+      "SELECT user_id FROM users WHERE email = $1",
+      [email],
+    );
+    if (existing.rows.length > 0) {
+      return res
+        .status(409)
+        .json({ error: "This email is already registered" });
     }
     const passwordHash = await auth.hashPassword(password);
     const result = await pool.query(
       `INSERT INTO users (email, username, password_hash) 
       VALUES ($1, $1, $2) RETURNING user_id, email, username`,
-      [email, passwordHash]
+      [email, passwordHash],
     );
     return res.status(201).json(result.rows[0]);
-  }catch(error){
+  } catch (error) {
     console.error("Signup failed:", error);
-    return res.status(500).json({error: "Could not create account."});
+    return res.status(500).json({ error: "Could not create account." });
   }
 });
-app.post("/api/auth/login", async(req, res) =>{
-  try{
-    const{email, password} = req.body;
-    if(!email || !password){
-      return res.status(400).json({error: "Email and password are required."});
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res
+        .status(400)
+        .json({ error: "Email and password are required." });
     }
-    const result = await pool.query("SELECT user_id, password_hash FROM users WHERE email = $1", [email]);
-    if(result.rows.length === 0){
-      return res.status(401).json({error: "Wrong email or password"});
+    const result = await pool.query(
+      "SELECT user_id, password_hash FROM users WHERE email = $1",
+      [email],
+    );
+    if (result.rows.length === 0) {
+      return res.status(401).json({ error: "Wrong email or password" });
     }
     const user = result.rows[0];
     const valid = await auth.verifyPassword(password, user.password_hash);
-    if(!valid){
-      return res.status(401).json({ error: "Wrong email or password"});
+    if (!valid) {
+      return res.status(401).json({ error: "Wrong email or password" });
     }
     const token = crypto.randomUUID();
-    await pool.query("INSERT INTO sessions(token, user_id) VALUES($1, $2)", [token, user.user_id]);
-    return res.status(200).json({token, user_id: user.user_id, email});
-  }catch(error){
+    await pool.query("INSERT INTO sessions(token, user_id) VALUES($1, $2)", [
+      token,
+      user.user_id,
+    ]);
+    return res.status(200).json({ token, user_id: user.user_id, email });
+  } catch (error) {
     console.error("Login failed:", error);
-    return res.status(500).json({error: "Could not log in."});
+    return res.status(500).json({ error: "Could not log in." });
   }
 });
-app.post("/api/auth/logout", auth.authenticate, async(req, res)=>{
-  try{
+app.post("/api/auth/logout", auth.authenticate, async (req, res) => {
+  try {
     await pool.query("DELETE FROM sessions WHERE token = $1", [req.token]);
     return res.status(204).send();
-  }catch(error){
+  } catch (error) {
     console.error("Logout failed:", error);
-    return res.status(500).json({error: "Could not log out."});
+    return res.status(500).json({ error: "Could not log out." });
   }
 });
-app.get("/api/favorites", auth.authenticate, async(req, res) => {
-  try{
-    const result= await pool.query(`SELECT journey_id, start_name, start_lat, start_lon, end_name, end_lat, end_lon, added_at FROM favorites WHERE user_id = $1 ORDER BY added_at DESC, journey_id DESC`, [req.user.user_id]);
+app.get("/api/favorites", auth.authenticate, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT journey_id, start_name, start_lat, start_lon, end_name, end_lat, end_lon, added_at FROM favorites WHERE user_id = $1 ORDER BY added_at DESC, journey_id DESC`,
+      [req.user.user_id],
+    );
     return res.status(200).json(result.rows);
-  }catch(error){
+  } catch (error) {
     console.error("Loading saved routes failed: ", error);
-    return res.status(500).json({error: "Could not load saved routes."});
+    return res.status(500).json({ error: "Could not load saved routes." });
   }
 });
-app.delete("/api/favorites/:journeyId", auth.authenticate, async(req, res) => {
-  try{
+app.delete("/api/favorites/:journeyId", auth.authenticate, async (req, res) => {
+  try {
     const journeyId = req.params.journeyId;
     const result = await pool.query(
-      `DELETE FROM favorites WHERE journey_id = $1 AND user_id = $2`,[journeyId, req.user.user_id]
+      `DELETE FROM favorites WHERE journey_id = $1 AND user_id = $2`,
+      [journeyId, req.user.user_id],
     );
-    if(result.rowCount ===0){
-      return res.status(404).json({error: "Saved route not found"});
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "Saved route not found" });
     }
     return res.status(204).send();
-  }catch(error){
+  } catch (error) {
     console.error("Deleting saved route failed:", error);
-    return res.status(500).json({error:"Could not delete saved route."});
+    return res.status(500).json({ error: "Could not delete saved route." });
   }
 });
-app.post("/api/favorites", auth.authenticate, async(req,res) =>{
-  try{
-    const{start_name, start_lat, start_lon, end_name, end_lat, end_lon}=req.body;
-    if( !start_lat || !start_lon || !end_lat || !end_lon){
-      return res.status(400).json({error: "Missing route coordinates."});
+app.post("/api/favorites", auth.authenticate, async (req, res) => {
+  try {
+    const { start_name, start_lat, start_lon, end_name, end_lat, end_lon } =
+      req.body;
+    if (!start_lat || !start_lon || !end_lat || !end_lon) {
+      return res.status(400).json({ error: "Missing route coordinates." });
     }
-    const check = await pool.query(`SELECT journey_id FROM favorites 
+    const check = await pool.query(
+      `SELECT journey_id FROM favorites 
     WHERE user_id = $1 
     AND start_lat = ROUND($2::numeric, 6) AND start_lon = ROUND($3::numeric, 6)
-    AND end_lat = ROUND($4::numeric, 6) AND end_lon = ROUND($5::numeric,6)`,[req.user.user_id, start_lat, start_lon, end_lat, end_lon]);
-    if(check.rows.length>0){
-      return res.status(409).json({error: "This route is already saved"});
+    AND end_lat = ROUND($4::numeric, 6) AND end_lon = ROUND($5::numeric,6)`,
+      [req.user.user_id, start_lat, start_lon, end_lat, end_lon],
+    );
+    if (check.rows.length > 0) {
+      return res.status(409).json({ error: "This route is already saved" });
     }
     const insert = await pool.query(
       `INSERT INTO favorites (user_id, start_name, start_lat, start_lon, end_name, end_lat, end_lon)
-      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,[req.user.user_id, start_name, start_lat, start_lon, end_name, end_lat, end_lon]
+      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [
+        req.user.user_id,
+        start_name,
+        start_lat,
+        start_lon,
+        end_name,
+        end_lat,
+        end_lon,
+      ],
     );
     return res.status(201).json(insert.rows[0]);
-  }catch(error){
+  } catch (error) {
     console.error("Saving favorite failed:", error);
-    return res.status(500).json({error: "Could not save route."});
+    return res.status(500).json({ error: "Could not save route." });
   }
 });
 app.get("/api/route-path", async (req, res) => {
@@ -631,7 +706,7 @@ app.post("/api/search/routes", async (req, res) => {
       travel_date,
       category_id,
       payment_method,
-      sort_by
+      sort_by,
     } = req.body;
 
     const parsedStartLat = Number(start_lat);
@@ -651,9 +726,16 @@ app.post("/api/search/routes", async (req, res) => {
       });
     }
 
-    const selectedTime = typeof departure_time === "string" ? departure_time.trim() : departure_time;
+    const selectedTime =
+      typeof departure_time === "string"
+        ? departure_time.trim()
+        : departure_time;
     const useNow = selectedTime == null || selectedTime === "";
-    if (!useNow && (typeof selectedTime !== "string" || !DEPARTURE_TIME_FORMAT.test(selectedTime))) {
+    if (
+      !useNow &&
+      (typeof selectedTime !== "string" ||
+        !DEPARTURE_TIME_FORMAT.test(selectedTime))
+    ) {
       return res.status(400).json({
         code: "INVALID_DEPARTURE_TIME",
         message: "Enter a valid departure time.",
@@ -661,10 +743,16 @@ app.post("/api/search/routes", async (req, res) => {
     }
 
     const toronto = Object.fromEntries(
-      TORONTO_ROUTE_CLOCK.formatToParts(new Date()).map(({ type, value }) => [type, value])
+      TORONTO_ROUTE_CLOCK.formatToParts(new Date()).map(({ type, value }) => [
+        type,
+        value,
+      ]),
     );
-    const searchTime = useNow ? `${toronto.hour}:${toronto.minute}:${toronto.second}` : selectedTime;
-    const searchDate = travel_date || `${toronto.year}-${toronto.month}-${toronto.day}`;
+    const searchTime = useNow
+      ? `${toronto.hour}:${toronto.minute}:${toronto.second}`
+      : selectedTime;
+    const searchDate =
+      travel_date || `${toronto.year}-${toronto.month}-${toronto.day}`;
 
     // Rider category is optional; without one the adult fare is used.
     let categoryId = null;
@@ -686,7 +774,7 @@ app.post("/api/search/routes", async (req, res) => {
         categoryId <= 2147483647
           ? await pool.query(
               "SELECT 1 FROM rider_categories WHERE category_id = $1",
-              [categoryId]
+              [categoryId],
             )
           : { rows: [] };
 
@@ -706,8 +794,8 @@ app.post("/api/search/routes", async (req, res) => {
         parsedEndLat,
         parsedEndLon,
         searchTime,
-        searchDate
-      ]
+        searchDate,
+      ],
     );
 
     if (result.rows.length === 0) {
@@ -721,22 +809,29 @@ app.post("/api/search/routes", async (req, res) => {
       await attachRouteFares(result.rows, {
         categoryId,
         // "presto" or "debit" = tap (One Fare transfers), "cash" = every ride charged.
-        paymentMethod: String(payment_method || "presto").trim().toLowerCase()
-      })
+        paymentMethod: String(payment_method || "presto")
+          .trim()
+          .toLowerCase(),
+      }),
     );
-    if(sort_by==='fewest-transfers'){
-      routesWithFares.sort((a,b)=>{
-        if(a.transfer_count !== b.transfer_count){
+    if (sort_by === "fewest-transfers") {
+      routesWithFares.sort((a, b) => {
+        if (a.transfer_count !== b.transfer_count) {
           return a.transfer_count - b.transfer_count;
         }
-        return compareRoutesByLowestFare(a,b);
+        return compareRoutesByLowestFare(a, b);
       });
-    }else{
+    } else {
       routesWithFares.sort(compareRoutesByLowestFare);
     }
     return res.status(200).json({
       routes: routesWithFares,
-      taxi_estimate: estimateTaxiFare(parsedStartLat, parsedStartLon, parsedEndLat, parsedEndLon)
+      taxi_estimate: estimateTaxiFare(
+        parsedStartLat,
+        parsedStartLon,
+        parsedEndLat,
+        parsedEndLon,
+      ),
     });
   } catch (error) {
     console.error("Route search failed: ", error);
@@ -747,19 +842,19 @@ app.post("/api/search/routes", async (req, res) => {
     });
   }
 });
-app.get("/api/admin/agencies", async(req,res)=>{
-  try{
+app.get("/api/admin/agencies", async (req, res) => {
+  try {
     const result = await pool.query(
       `SELECT agency_id, agency_name, last_published_at AS last_updated
        FROM agencies 
-       ORDER BY agency_name ASC`
+       ORDER BY agency_name ASC`,
     );
     return res.status(200).json(result.rows);
-  }catch(error){
+  } catch (error) {
     console.error("Loading agency update dates failed:", error);
     return res.status(500).json({
-      code:"AGENCIES_FETCH_FAILED",
-      message: "Could not load agency update dates."
+      code: "AGENCIES_FETCH_FAILED",
+      message: "Could not load agency update dates.",
     });
   }
 });

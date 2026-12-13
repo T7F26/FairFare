@@ -4,7 +4,10 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const pool = require("../src/db");
-const { attachRouteFares, compareRoutesByLowestFare } = require("../src/routeFare");
+const {
+  attachRouteFares,
+  compareRoutesByLowestFare,
+} = require("../src/routeFare");
 const {
   HIGH_ROAD_FACTOR,
   LOW_ROAD_FACTOR,
@@ -15,12 +18,42 @@ const {
 } = require("../src/taxiEstimate");
 
 const fares = [
-  { fare_id: "ttc_youth_presto", agency_id: "ttc", price: "2.35", payment_method: 0 },
-  { fare_id: "ttc_adult_presto", agency_id: "ttc", price: "3.30", payment_method: 0 },
-  { fare_id: "ttc_senior_presto", agency_id: "ttc", price: "2.25", payment_method: 0 },
-  { fare_id: "miway_adult_presto", agency_id: "miway", price: "3.50", payment_method: 0 },
-  { fare_id: "go_adult_presto", agency_id: "gotransit", price: "6.40", payment_method: 0 },
-  { fare_id: "up_adult_presto", agency_id: "up_express", price: "9.25", payment_method: 0 },
+  {
+    fare_id: "ttc_youth_presto",
+    agency_id: "ttc",
+    price: "2.35",
+    payment_method: 0,
+  },
+  {
+    fare_id: "ttc_adult_presto",
+    agency_id: "ttc",
+    price: "3.30",
+    payment_method: 0,
+  },
+  {
+    fare_id: "ttc_senior_presto",
+    agency_id: "ttc",
+    price: "2.25",
+    payment_method: 0,
+  },
+  {
+    fare_id: "miway_adult_presto",
+    agency_id: "miway",
+    price: "3.50",
+    payment_method: 0,
+  },
+  {
+    fare_id: "go_adult_presto",
+    agency_id: "gotransit",
+    price: "6.40",
+    payment_method: 0,
+  },
+  {
+    fare_id: "up_adult_presto",
+    agency_id: "up_express",
+    price: "9.25",
+    payment_method: 0,
+  },
 ];
 
 function mockFares(t, rows = fares) {
@@ -28,16 +61,26 @@ function mockFares(t, rows = fares) {
 }
 
 const leg = (agency1, agency2 = null) => ({
-  agency_1: agency1, route_1: "1", agency_2: agency2, route_2: agency2 ? "2" : null,
+  agency_1: agency1,
+  route_1: "1",
+  agency_2: agency2,
+  route_2: agency2 ? "2" : null,
 });
 
 test("gives every route option one total fare", async (t) => {
   mockFares(t);
 
-  const routes = await attachRouteFares([leg("ttc"), leg("miway"), leg("gotransit")]);
+  const routes = await attachRouteFares([
+    leg("ttc"),
+    leg("miway"),
+    leg("gotransit"),
+  ]);
 
   assert.strictEqual(routes.length, 3);
-  assert.deepStrictEqual(routes.map((r) => r.total_fare), [3.3, 3.5, 6.4]);
+  assert.deepStrictEqual(
+    routes.map((r) => r.total_fare),
+    [3.3, 3.5, 6.4],
+  );
 });
 
 test("uses the adult PRESTO fare, matching the TTC published adult fare", async (t) => {
@@ -75,19 +118,23 @@ test("matches agency IDs regardless of letter case", async (t) => {
 
 test("keeps the route details and only adds total_fare", async (t) => {
   mockFares(t);
-  const original = { ...leg("ttc"), start_stop_name: "Finch Station", end_stop_name: "Union Station" };
+  const original = {
+    ...leg("ttc"),
+    start_stop_name: "Finch Station",
+    end_stop_name: "Union Station",
+  };
 
   const [route] = await attachRouteFares([original]);
 
   assert.deepStrictEqual(route, {
     ...original,
     travel_time_minutes: null,
-    type_1: 'Unknown',
+    type_1: "Unknown",
     type_2: null,
     type_mid: null,
-    fare_breakdown: [{ agency_id: "ttc", amount: 3.30, type: "agency" }],
+    fare_breakdown: [{ agency_id: "ttc", amount: 3.3, type: "agency" }],
     total_fare: 3.3,
-    transfer_count: 0
+    transfer_count: 0,
   });
 });
 
@@ -136,7 +183,7 @@ test("sorts routes by lowest total_fare ascending", () => {
 
   assert.deepStrictEqual(
     sorted.map((r) => r.total_fare),
-    [3.3, 6.4, 12.55]
+    [3.3, 6.4, 12.55],
   );
 });
 
@@ -149,7 +196,7 @@ test("breaks ties on total_fare using faster travel_time_minutes first", () => {
 
   assert.deepStrictEqual(
     sorted.map((r) => r.route_1),
-    ["fast", "mid", "slow"]
+    ["fast", "mid", "slow"],
   );
 });
 
@@ -162,11 +209,11 @@ test("places routes with null total_fare after priced routes", () => {
 
   assert.deepStrictEqual(
     sorted.map((r) => r.route_1),
-    ["ttc", "miway", "unpriced"]
+    ["ttc", "miway", "unpriced"],
   );
   assert.deepStrictEqual(
     sorted.map((r) => r.total_fare),
-    [3.3, 3.5, null]
+    [3.3, 3.5, null],
   );
 });
 
@@ -204,8 +251,12 @@ test("estimates low and high taxi fare with low < high from Scarborough Town Cen
   const unionLon = -79.3806;
 
   const expectedDistanceKm = straightLineKm(stcLat, stcLon, unionLat, unionLon);
-  const expectedLow = Math.round(meteredFare(expectedDistanceKm * LOW_ROAD_FACTOR));
-  const expectedHigh = Math.round(meteredFare(expectedDistanceKm * HIGH_ROAD_FACTOR));
+  const expectedLow = Math.round(
+    meteredFare(expectedDistanceKm * LOW_ROAD_FACTOR),
+  );
+  const expectedHigh = Math.round(
+    meteredFare(expectedDistanceKm * HIGH_ROAD_FACTOR),
+  );
   const expectedRoundedDistance = Math.round(expectedDistanceKm * 10) / 10;
 
   const estimate = estimateTaxiFare(stcLat, stcLon, unionLat, unionLon);

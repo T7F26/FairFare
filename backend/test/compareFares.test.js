@@ -28,7 +28,11 @@ function mockDb(t, { pending, changes = [], failOn } = {}) {
 test("listFareChanges returns expected fare comparison rows for an agency", async (t) => {
   const uploadedAt = "2026-11-20T18:00:00.000Z";
   const calls = mockDb(t, {
-    pending: { agency_id: "ttc", uploaded_at: uploadedAt, fare_snapshot_complete: true },
+    pending: {
+      agency_id: "ttc",
+      uploaded_at: uploadedAt,
+      fare_snapshot_complete: true,
+    },
     changes: [
       {
         fare_id: "TTC_101",
@@ -63,7 +67,11 @@ test("listFareChanges returns expected fare comparison rows for an agency", asyn
 test("listFareChanges returns no rows when there are no fare changes", async (t) => {
   const uploadedAt = "2026-11-20T18:00:00.000Z";
   mockDb(t, {
-    pending: { agency_id: "ttc", uploaded_at: uploadedAt, fare_snapshot_complete: true },
+    pending: {
+      agency_id: "ttc",
+      uploaded_at: uploadedAt,
+      fare_snapshot_complete: true,
+    },
     changes: [],
   });
 
@@ -79,7 +87,11 @@ test("listFareChanges returns no rows when there are no fare changes", async (t)
 test("listFareChanges returns new and removed fare rows", async (t) => {
   const uploadedAt = "2026-11-20T18:00:00.000Z";
   mockDb(t, {
-    pending: { agency_id: "ttc", uploaded_at: uploadedAt, fare_snapshot_complete: true },
+    pending: {
+      agency_id: "ttc",
+      uploaded_at: uploadedAt,
+      fare_snapshot_complete: true,
+    },
     changes: [
       {
         fare_id: "TTC_201",

@@ -2,7 +2,10 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateFare, validateDiscountPercentage } = require("../src/validation/fare");
+const {
+  validateFare,
+  validateDiscountPercentage,
+} = require("../src/validation/fare");
 
 const invalidFareError = {
   statusCode: 400,
@@ -30,16 +33,35 @@ test("validateFare rejects a missing value", () => {
 });
 
 test("validateFare rejects non-numeric types and strings without coercing them", () => {
-  const invalidValues = [null, "", " \t", "1.25", "abc", true, false, [], [1.25], {}];
+  const invalidValues = [
+    null,
+    "",
+    " \t",
+    "1.25",
+    "abc",
+    true,
+    false,
+    [],
+    [1.25],
+    {},
+  ];
 
   for (const value of invalidValues) {
-    assert.throws(() => validateFare(value), invalidFareError, `Rejected input: ${JSON.stringify(value)}`);
+    assert.throws(
+      () => validateFare(value),
+      invalidFareError,
+      `Rejected input: ${JSON.stringify(value)}`,
+    );
   }
 });
 
 test("validateFare rejects non-finite numbers", () => {
   for (const value of [NaN, Infinity, -Infinity]) {
-    assert.throws(() => validateFare(value), invalidFareError, `Rejected input: ${value}`);
+    assert.throws(
+      () => validateFare(value),
+      invalidFareError,
+      `Rejected input: ${value}`,
+    );
   }
 });
 
@@ -67,7 +89,21 @@ test("validateDiscountPercentage gives negative discounts their own message", ()
 });
 
 test("validateDiscountPercentage rejects missing, invalid, and non-finite values", () => {
-  const invalidValues = [undefined, null, "", " \t", "31.82", "abc", true, false, [], {}, NaN, Infinity, -Infinity];
+  const invalidValues = [
+    undefined,
+    null,
+    "",
+    " \t",
+    "31.82",
+    "abc",
+    true,
+    false,
+    [],
+    {},
+    NaN,
+    Infinity,
+    -Infinity,
+  ];
   for (const value of invalidValues) {
     assert.throws(() => validateDiscountPercentage(value), invalidFareError);
   }
