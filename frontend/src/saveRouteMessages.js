@@ -1,3 +1,4 @@
+// The message shown after Save route.
 export function getSaveRouteMessage(status, isLoggedIn = true) {
   if (!isLoggedIn || status === 401) {
     return 'Log in to save routes';
@@ -14,6 +15,7 @@ export function getSaveRouteMessage(status, isLoggedIn = true) {
   return 'Unable to save route. Please try again';
 }
 
+// The message shown after a log in or sign up attempt.
 export function getAuthMessage(status, email, password, action = 'login') {
   if (!email?.trim() || !password?.trim()) {
     return 'Enter your email and password';

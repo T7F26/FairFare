@@ -1,15 +1,12 @@
-
 import { useState } from 'react';
 
+// Saved Routes button for guests: shows "Log in to save routes".
 export default function GuestSavedRoutes() {
   const [showPopup, setShowPopup] = useState(false);
 
   return (
     <div>
-      <button
-        type="button"
-        onClick={() => setShowPopup(true)}
-      >
+      <button type="button" onClick={() => setShowPopup(true)}>
         Saved Routes
       </button>
 

@@ -1,4 +1,3 @@
-
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -26,24 +25,20 @@ const makeRoute = (overrides = {}) => ({
 
   start_stop_name: 'Finch Station',
   end_stop_name: 'Union Station',
-  total_fare: 3.30,
+  total_fare: 3.3,
 
   ...overrides,
 });
 
 const getTransferStops = (container) =>
-  Array.from(container.querySelectorAll('.transfer-stop'))
-    .map((element) =>
-      element.textContent.replace(/\s+/g, ' ').trim()
-    );
+  Array.from(container.querySelectorAll('.transfer-stop')).map((element) =>
+    element.textContent.replace(/\s+/g, ' ').trim(),
+  );
 
 describe('See Transfer Stop - Issue #197', () => {
-
   // TEST 1: No transfers
   it('shows no transfer stop for a direct route', () => {
-    const { container } = render(
-      <RouteDetails route={makeRoute()} />
-    );
+    const { container } = render(<RouteDetails route={makeRoute()} />);
 
     expect(getTransferStops(container)).toEqual([]);
   });
@@ -59,20 +54,18 @@ describe('See Transfer Stop - Issue #197', () => {
           arrive_2: '09:10:00',
           transfer_stop_1: 'Square One',
         })}
-      />
+      />,
     );
 
-    expect(getTransferStops(container)).toEqual([
-      'Transfer at: Square One',
-    ]);
+    expect(getTransferStops(container)).toEqual(['Transfer at: Square One']);
 
     const text = container.textContent;
 
-    expect(text.indexOf('Ride 1'))
-      .toBeLessThan(text.indexOf('Square One'));
+    expect(text.indexOf('Ride 1')).toBeLessThan(text.indexOf('Square One'));
 
-    expect(text.indexOf('Square One'))
-      .toBeLessThan(text.indexOf('Second Ride'));
+    expect(text.indexOf('Square One')).toBeLessThan(
+      text.indexOf('Second Ride'),
+    );
   });
 
   // TEST 3: Two transfers
@@ -93,7 +86,7 @@ describe('See Transfer Stop - Issue #197', () => {
           transfer_stop_1: 'Square One',
           transfer_stop_2: 'Port Credit GO',
         })}
-      />
+      />,
     );
 
     expect(getTransferStops(container)).toEqual([
@@ -103,17 +96,18 @@ describe('See Transfer Stop - Issue #197', () => {
 
     const text = container.textContent;
 
-    expect(text.indexOf('Ride 1'))
-      .toBeLessThan(text.indexOf('Square One'));
+    expect(text.indexOf('Ride 1')).toBeLessThan(text.indexOf('Square One'));
 
-    expect(text.indexOf('Square One'))
-      .toBeLessThan(text.indexOf('Middle Ride'));
+    expect(text.indexOf('Square One')).toBeLessThan(
+      text.indexOf('Middle Ride'),
+    );
 
-    expect(text.indexOf('Middle Ride'))
-      .toBeLessThan(text.indexOf('Port Credit GO'));
+    expect(text.indexOf('Middle Ride')).toBeLessThan(
+      text.indexOf('Port Credit GO'),
+    );
 
-    expect(text.indexOf('Port Credit GO'))
-      .toBeLessThan(text.indexOf('Final Ride'));
+    expect(text.indexOf('Port Credit GO')).toBeLessThan(
+      text.indexOf('Final Ride'),
+    );
   });
-
 });

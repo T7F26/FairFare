@@ -1,20 +1,20 @@
 .login-screen form {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    max-width: 400px;
-    width: 100%;
-    margin: 0 auto;
-  }
-  
-  .login-screen label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    text-align: left;
-  }
-  
-  .login-screen input {
-    width: 100%;
-    box-sizing: border-box;
-  }
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 400px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.login-screen label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  text-align: left;
+}
+
+.login-screen input {
+  width: 100%;
+  box-sizing: border-box;
+}

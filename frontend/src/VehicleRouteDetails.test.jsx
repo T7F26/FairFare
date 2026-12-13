@@ -1,4 +1,3 @@
-
 import { describe, it, expect } from 'vitest';
 import { render, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
@@ -24,7 +23,7 @@ const makeRoute = (changes = {}) => ({
   start_stop_name: 'Scarborough Centre Station',
   end_stop_name: 'Union Station',
 
-  total_fare: 3.30,
+  total_fare: 3.3,
   travel_time_minutes: 30,
 
   ...changes,
@@ -40,7 +39,7 @@ function expectField(ride, label, value) {
 
   const field = paragraphs.find(
     (paragraph) =>
-      paragraph.querySelector('strong')?.textContent.trim() === `${label}:`
+      paragraph.querySelector('strong')?.textContent.trim() === `${label}:`,
   );
 
   expect(field, `Missing field: ${label}`).toBeDefined();
@@ -62,7 +61,7 @@ describe('See Vehicle and Route Number - Issue #191', () => {
           arrive_2: '08:50:00',
           transfer_stop_1: 'Union Station',
         })}
-      />
+      />,
     );
 
     const rides = getRides(container);
@@ -89,7 +88,7 @@ describe('See Vehicle and Route Number - Issue #191', () => {
           arrive_2: '08:50:00',
           transfer_stop_1: 'Finch Station',
         })}
-      />
+      />,
     );
 
     const rides = getRides(container);
@@ -125,7 +124,7 @@ describe('See Vehicle and Route Number - Issue #191', () => {
           transfer_stop_1: 'Square One',
           transfer_stop_2: 'Port Credit GO',
         })}
-      />
+      />,
     );
 
     const rides = getRides(container);
@@ -133,15 +132,15 @@ describe('See Vehicle and Route Number - Issue #191', () => {
     expect(rides).toHaveLength(3);
 
     expect(
-      within(rides[0]).getByRole('heading', { name: 'Ride 1' })
+      within(rides[0]).getByRole('heading', { name: 'Ride 1' }),
     ).toBeInTheDocument();
 
     expect(
-      within(rides[1]).getByRole('heading', { name: 'Middle Ride' })
+      within(rides[1]).getByRole('heading', { name: 'Middle Ride' }),
     ).toBeInTheDocument();
 
     expect(
-      within(rides[2]).getByRole('heading', { name: 'Final Ride' })
+      within(rides[2]).getByRole('heading', { name: 'Final Ride' }),
     ).toBeInTheDocument();
 
     expectField(rides[0], 'Agency', 'TTC');
@@ -158,19 +157,13 @@ describe('See Vehicle and Route Number - Issue #191', () => {
   });
 
   it('shows Board at with the starting stop on the first ride', () => {
-    const { container } = render(
-      <RouteDetails route={makeRoute()} />
-    );
+    const { container } = render(<RouteDetails route={makeRoute()} />);
 
     const rides = getRides(container);
 
     expect(rides).toHaveLength(1);
 
-    expectField(
-      rides[0],
-      'Board at',
-      'Scarborough Centre Station'
-    );
+    expectField(rides[0], 'Board at', 'Scarborough Centre Station');
   });
 
   it('shows Unknown when a vehicle type is missing', () => {
@@ -182,7 +175,7 @@ describe('See Vehicle and Route Number - Issue #191', () => {
           type_2: null,
           route_2: 'LW',
         })}
-      />
+      />,
     );
 
     const rides = getRides(container);

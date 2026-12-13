@@ -1,6 +1,7 @@
 import { Polyline } from 'react-leaflet';
 import RouteMap from './RouteMap.jsx';
 
+// Draws the selected route on the map from its stop coordinates.
 export default function RoutePathMap({ path }) {
   const legs = path.map(({ points }) => points);
   const transfers = [];
@@ -14,7 +15,9 @@ export default function RoutePathMap({ path }) {
       transfers.push({ index, points: [alighting, boarding] });
     }
     transferMarkers.push({
-      name: path[index - 1]?.stops?.at(-1)?.stop_name || path[index]?.stops?.[0]?.stop_name,
+      name:
+        path[index - 1]?.stops?.at(-1)?.stop_name ||
+        path[index]?.stops?.[0]?.stop_name,
       position: alighting,
     });
   }
@@ -37,7 +40,10 @@ export default function RoutePathMap({ path }) {
         ))}
       </RouteMap>
       {transfers.length > 0 && (
-        <p>Dashed lines show connections between transfer stops. Walking paths are not shown.</p>
+        <p>
+          Dashed lines show connections between transfer stops. Walking paths
+          are not shown.
+        </p>
       )}
     </>
   );

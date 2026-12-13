@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react';
 import {
   getSavedCategoryId,
   saveCategoryId,
@@ -7,84 +6,85 @@ import {
   savePaymentMethod,
   getPaymentMethodLabel,
   PAYMENT_METHODS,
-} from './riderProfile.js'
-import './RiderProfile.css'
+} from './riderProfile.js';
+import './RiderProfile.css';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
+// My Profile screen: choose and save the rider category and payment method.
 export default function RiderProfile({ onFindTrip }) {
-  const [categories, setCategories] = useState([])
-  const [selectedId, setSelectedId] = useState(getSavedCategoryId())
-  const [savedId, setSavedId] = useState(getSavedCategoryId())
+  const [categories, setCategories] = useState([]);
+  const [selectedId, setSelectedId] = useState(getSavedCategoryId());
+  const [savedId, setSavedId] = useState(getSavedCategoryId());
 
   // Starts empty ("Choose a payment method") until the rider saves a method (#163).
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(
-    getChosenPaymentMethod()
-  )
+    getChosenPaymentMethod(),
+  );
   const [savedPaymentMethod, setSavedPaymentMethod] = useState(
-    getChosenPaymentMethod()
-  )
+    getChosenPaymentMethod(),
+  );
 
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    let isCurrent = true
+    let isCurrent = true;
 
     fetch(`${API_URL}/api/rider-categories`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!isCurrent || !data) return
+        if (!isCurrent || !data) return;
 
-        const rows = Array.isArray(data) ? data : data.categories
+        const rows = Array.isArray(data) ? data : data.categories;
 
         if (Array.isArray(rows)) {
-          setCategories(rows)
+          setCategories(rows);
         }
       })
       .catch(() => {
         if (isCurrent) {
-          setError('Rider categories could not be loaded. Try again later.')
+          setError('Rider categories could not be loaded. Try again later.');
         }
-      })
+      });
 
     return () => {
-      isCurrent = false
-    }
-  }, [])
+      isCurrent = false;
+    };
+  }, []);
 
   const nameOf = (id) =>
     categories.find((cat) => String(cat.category_id) === String(id))
-      ?.category_name || ''
+      ?.category_name || '';
 
   function handleSave(event) {
-    event.preventDefault()
-    setMessage('')
+    event.preventDefault();
+    setMessage('');
 
     if (!selectedId) {
-      setError('Choose a rider category')
-      return
+      setError('Choose a rider category');
+      return;
     }
 
     if (!selectedPaymentMethod) {
-      setError('Choose a payment method')
-      return
+      setError('Choose a payment method');
+      return;
     }
 
     if (!saveCategoryId(selectedId)) {
-      setError('Your rider category could not be saved in this browser.')
-      return
+      setError('Your rider category could not be saved in this browser.');
+      return;
     }
 
     if (!savePaymentMethod(selectedPaymentMethod)) {
-      setError('Your payment method could not be saved in this browser.')
-      return
+      setError('Your payment method could not be saved in this browser.');
+      return;
     }
 
-    setError('')
-    setSavedId(selectedId)
-    setSavedPaymentMethod(selectedPaymentMethod)
-    setMessage('Rider category saved')
+    setError('');
+    setSavedId(selectedId);
+    setSavedPaymentMethod(selectedPaymentMethod);
+    setMessage('Rider category saved');
   }
 
   return (
@@ -92,8 +92,7 @@ export default function RiderProfile({ onFindTrip }) {
       <h1>Rider Profile</h1>
 
       <p className="rider-profile-current">
-        Rider category:{' '}
-        <strong>{nameOf(savedId) || 'Not chosen yet'}</strong>
+        Rider category: <strong>{nameOf(savedId) || 'Not chosen yet'}</strong>
       </p>
 
       <p className="rider-profile-current">
@@ -112,28 +111,22 @@ export default function RiderProfile({ onFindTrip }) {
           id="profile-category"
           value={selectedId}
           onChange={(e) => {
-            setSelectedId(e.target.value)
-            setError('')
-            setMessage('')
+            setSelectedId(e.target.value);
+            setError('');
+            setMessage('');
           }}
           aria-invalid={error === 'Choose a rider category'}
         >
           <option value="">Choose a category</option>
 
           {categories.map((cat) => (
-            <option
-              key={cat.category_id}
-              value={String(cat.category_id)}
-            >
+            <option key={cat.category_id} value={String(cat.category_id)}>
               {cat.category_name}
             </option>
           ))}
         </select>
 
-        <label
-          htmlFor="profile-payment-method"
-          style={{ marginTop: '18px' }}
-        >
+        <label htmlFor="profile-payment-method" style={{ marginTop: '18px' }}>
           Payment method
         </label>
 
@@ -141,9 +134,9 @@ export default function RiderProfile({ onFindTrip }) {
           id="profile-payment-method"
           value={selectedPaymentMethod}
           onChange={(e) => {
-            setSelectedPaymentMethod(e.target.value)
-            setError('')
-            setMessage('')
+            setSelectedPaymentMethod(e.target.value);
+            setError('');
+            setMessage('');
           }}
           aria-invalid={error === 'Choose a payment method'}
         >
@@ -180,5 +173,5 @@ export default function RiderProfile({ onFindTrip }) {
         </div>
       </form>
     </section>
-  )
+  );
 }

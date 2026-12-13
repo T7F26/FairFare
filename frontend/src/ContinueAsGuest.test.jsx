@@ -15,14 +15,33 @@ beforeEach(() => {
   fetchMock.mockImplementation(async (url) => {
     if (url.includes('geocoding/v5/mapbox.places')) {
       if (url.includes('Start')) {
-        return Response.json({ features: [{ id: '1', place_name: 'Start Point', center: [-79.38, 43.65], relevance: 1 }] });
+        return Response.json({
+          features: [
+            {
+              id: '1',
+              place_name: 'Start Point',
+              center: [-79.38, 43.65],
+              relevance: 1,
+            },
+          ],
+        });
       }
       if (url.includes('End')) {
-        return Response.json({ features: [{ id: '2', place_name: 'End Point', center: [-79.5, 43.7], relevance: 1 }] });
+        return Response.json({
+          features: [
+            {
+              id: '2',
+              place_name: 'End Point',
+              center: [-79.5, 43.7],
+              relevance: 1,
+            },
+          ],
+        });
       }
       return Response.json({ features: [] });
     }
-    if (url.includes('search/searchbox/v1/forward')) return Response.json({ features: [] });
+    if (url.includes('search/searchbox/v1/forward'))
+      return Response.json({ features: [] });
     if (url.includes('stops/search')) return Response.json([]);
     if (url.includes('/api/rider-categories')) {
       return Response.json([
@@ -31,7 +50,8 @@ beforeEach(() => {
         { category_id: 5, category_name: 'Senior' },
       ]);
     }
-    if (url.includes('/api/search/routes')) return Response.json({ routes: [] });
+    if (url.includes('/api/search/routes'))
+      return Response.json({ routes: [] });
     return Response.json([]);
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -55,7 +75,9 @@ async function searchTrip(user) {
 
 // The category_id sent with the last route search.
 function lastSearchCategory() {
-  const call = fetchMock.mock.calls.filter(([url]) => url.includes('/api/search/routes')).at(-1);
+  const call = fetchMock.mock.calls
+    .filter(([url]) => url.includes('/api/search/routes'))
+    .at(-1);
   return JSON.parse(call[1].body).category_id;
 }
 
@@ -64,7 +86,9 @@ describe('Continue as Guest', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(screen.getByRole('button', { name: /continue as guest/i }));
+    await user.click(
+      screen.getByRole('button', { name: /continue as guest/i }),
+    );
 
     expect(screen.getByLabelText('From')).toBeInTheDocument();
     expect(screen.queryByLabelText(/email/i)).toBeNull();
@@ -74,7 +98,11 @@ describe('Continue as Guest', () => {
     const user = userEvent.setup();
     render(<TripSearch isGuest />);
 
-    await waitFor(() => expect(screen.getByLabelText(/Rider category/i)).toHaveDisplayValue('Adult'));
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Rider category/i)).toHaveDisplayValue(
+        'Adult',
+      ),
+    );
     await searchTrip(user);
 
     await waitFor(() => expect(lastSearchCategory()).toBe(1));
@@ -84,8 +112,15 @@ describe('Continue as Guest', () => {
     const user = userEvent.setup();
     render(<TripSearch isGuest />);
 
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Senior' })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText(/Rider category/i), 'Senior');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('option', { name: 'Senior' }),
+      ).toBeInTheDocument(),
+    );
+    await user.selectOptions(
+      screen.getByLabelText(/Rider category/i),
+      'Senior',
+    );
     await searchTrip(user);
 
     await waitFor(() => expect(lastSearchCategory()).toBe(5));
@@ -95,8 +130,15 @@ describe('Continue as Guest', () => {
     const user = userEvent.setup();
     const { unmount } = render(<TripSearch isGuest />);
 
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Senior' })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText(/Rider category/i), 'Senior');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('option', { name: 'Senior' }),
+      ).toBeInTheDocument(),
+    );
+    await user.selectOptions(
+      screen.getByLabelText(/Rider category/i),
+      'Senior',
+    );
     await searchTrip(user);
     await waitFor(() => expect(lastSearchCategory()).toBe(5));
 
@@ -106,6 +148,10 @@ describe('Continue as Guest', () => {
     // Closing and opening the app again (a fresh render) starts with Adult.
     unmount();
     render(<TripSearch isGuest />);
-    await waitFor(() => expect(screen.getByLabelText(/Rider category/i)).toHaveDisplayValue('Adult'));
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Rider category/i)).toHaveDisplayValue(
+        'Adult',
+      ),
+    );
   });
 });

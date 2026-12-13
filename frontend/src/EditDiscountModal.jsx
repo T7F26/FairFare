@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react';
 
+// The starting text for the discount input; empty when the category has no discount.
 function getInitialDiscountInput(currentDiscount) {
   if (
     currentDiscount === null ||
@@ -7,11 +8,12 @@ function getInitialDiscountInput(currentDiscount) {
     currentDiscount === '-' ||
     currentDiscount === ''
   ) {
-    return ''
+    return '';
   }
-  return String(currentDiscount).replace('%', '').trim()
+  return String(currentDiscount).replace('%', '').trim();
 }
 
+// Dialog for changing one category's discount for one agency.
 export default function EditDiscountModal({
   isOpen,
   categoryName,
@@ -21,26 +23,26 @@ export default function EditDiscountModal({
   onSave,
 }) {
   const [discountInput, setDiscountInput] = useState(() =>
-    getInitialDiscountInput(currentDiscount)
-  )
-  const [statusMessage, setStatusMessage] = useState('')
-  const [saving, setSaving] = useState(false)
-  const saveInFlight = useRef(false)
+    getInitialDiscountInput(currentDiscount),
+  );
+  const [statusMessage, setStatusMessage] = useState('');
+  const [saving, setSaving] = useState(false);
+  const saveInFlight = useRef(false);
 
   useEffect(() => {
-    if (!isOpen) return
+    if (!isOpen) return;
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape' && !saveInFlight.current) {
-        onClose()
+        onClose();
       }
-    }
+    };
 
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
-  if (!isOpen) return null
+  if (!isOpen) return null;
 
   const formattedCurrentDiscount =
     currentDiscount === null ||
@@ -50,39 +52,39 @@ export default function EditDiscountModal({
       ? '-'
       : String(currentDiscount).includes('%')
         ? String(currentDiscount)
-        : `${currentDiscount}%`
+        : `${currentDiscount}%`;
 
   function handleClose() {
-    if (!saveInFlight.current) onClose()
+    if (!saveInFlight.current) onClose();
   }
 
   async function handleSubmit(event) {
-    event.preventDefault()
-    if (saveInFlight.current) return
+    event.preventDefault();
+    if (saveInFlight.current) return;
 
-    const trimmed = String(discountInput ?? '').trim()
-    const parsed = Number(trimmed)
+    const trimmed = String(discountInput ?? '').trim();
+    const parsed = Number(trimmed);
 
     if (trimmed === '' || !Number.isFinite(parsed) || parsed > 100) {
-      setStatusMessage('Please enter a valid discount (%) between 0 and 100.')
-      return
+      setStatusMessage('Please enter a valid discount (%) between 0 and 100.');
+      return;
     }
     if (parsed < 0) {
-      setStatusMessage("Discount can't be negative")
-      return
+      setStatusMessage("Discount can't be negative");
+      return;
     }
 
-    saveInFlight.current = true
-    setSaving(true)
-    setStatusMessage('')
+    saveInFlight.current = true;
+    setSaving(true);
+    setStatusMessage('');
 
     try {
-      await onSave(parsed)
+      await onSave(parsed);
     } catch (error) {
-      setStatusMessage(error.message)
+      setStatusMessage(error.message);
     } finally {
-      saveInFlight.current = false
-      setSaving(false)
+      saveInFlight.current = false;
+      setSaving(false);
     }
   }
 
@@ -124,7 +126,12 @@ export default function EditDiscountModal({
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="edit-discount-form" aria-busy={saving} noValidate>
+        <form
+          onSubmit={handleSubmit}
+          className="edit-discount-form"
+          aria-busy={saving}
+          noValidate
+        >
           <label htmlFor="discount-percent-input">Discount (%)</label>
           <input
             id="discount-percent-input"
@@ -135,8 +142,8 @@ export default function EditDiscountModal({
             value={discountInput}
             disabled={saving}
             onChange={(event) => {
-              setDiscountInput(event.target.value)
-              setStatusMessage('')
+              setDiscountInput(event.target.value);
+              setStatusMessage('');
             }}
             placeholder="0 - 100"
             autoFocus
@@ -157,12 +164,16 @@ export default function EditDiscountModal({
             >
               Cancel
             </button>
-            <button type="submit" className="edit-discount-btn primary" disabled={saving}>
+            <button
+              type="submit"
+              className="edit-discount-btn primary"
+              disabled={saving}
+            >
               {saving ? 'Saving…' : 'Save'}
             </button>
           </div>
         </form>
       </div>
     </div>
-  )
+  );
 }

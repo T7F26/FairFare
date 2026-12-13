@@ -23,7 +23,8 @@ beforeEach(() => {
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (url) => {
     if (url.includes('/api/rider-categories')) return Response.json(CATEGORIES);
-    if (url.includes('geocoding') || url.includes('searchbox')) return Response.json({ features: [] });
+    if (url.includes('geocoding') || url.includes('searchbox'))
+      return Response.json({ features: [] });
     return Response.json([]);
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -39,12 +40,22 @@ describe('Rider Profile', () => {
   it('lists all six rider categories', async () => {
     render(<RiderProfile />);
 
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Low-Income' })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('option', { name: 'Low-Income' }),
+      ).toBeInTheDocument(),
+    );
     const names = Array.from(
-      screen.getByLabelText('Rider category').querySelectorAll('option')
+      screen.getByLabelText('Rider category').querySelectorAll('option'),
     ).map((option) => option.textContent);
     expect(names).toEqual([
-      'Choose a category', 'Adult', 'Youth', 'Student', 'Post-Secondary Student', 'Senior', 'Low-Income',
+      'Choose a category',
+      'Adult',
+      'Youth',
+      'Student',
+      'Post-Secondary Student',
+      'Senior',
+      'Low-Income',
     ]);
   });
 
@@ -54,7 +65,9 @@ describe('Rider Profile', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Choose a rider category');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Choose a rider category',
+    );
     expect(localStorage.getItem('fairfare.riderCategoryId')).toBeNull();
   });
 
@@ -62,13 +75,24 @@ describe('Rider Profile', () => {
     const user = userEvent.setup();
     render(<RiderProfile />);
 
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Senior' })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('option', { name: 'Senior' }),
+      ).toBeInTheDocument(),
+    );
     await user.selectOptions(screen.getByLabelText('Rider category'), 'Senior');
-    await user.selectOptions(screen.getByLabelText('Payment method'), 'PRESTO tap');
+    await user.selectOptions(
+      screen.getByLabelText('Payment method'),
+      'PRESTO tap',
+    );
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(screen.getByRole('status')).toHaveTextContent('Rider category saved');
-    expect(screen.getByText('Senior', { selector: 'strong' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Rider category saved',
+    );
+    expect(
+      screen.getByText('Senior', { selector: 'strong' }),
+    ).toBeInTheDocument();
     expect(localStorage.getItem('fairfare.riderCategoryId')).toBe('5');
   });
 
@@ -76,23 +100,39 @@ describe('Rider Profile', () => {
     localStorage.setItem('fairfare.riderCategoryId', '5');
     render(<RiderProfile />);
 
-    await waitFor(() => expect(screen.getByText('Senior', { selector: 'strong' })).toBeInTheDocument());
-    expect(screen.getByLabelText('Rider category')).toHaveDisplayValue('Senior');
+    await waitFor(() =>
+      expect(
+        screen.getByText('Senior', { selector: 'strong' }),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText('Rider category')).toHaveDisplayValue(
+      'Senior',
+    );
   });
 
   it('starts Find your trip with the saved category for a rider who is not a guest', async () => {
     localStorage.setItem('fairfare.riderCategoryId', '5');
     render(<TripSearch />);
 
-    await waitFor(() => expect(screen.getByLabelText(/Rider category/i)).toHaveDisplayValue('Senior'));
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Rider category/i)).toHaveDisplayValue(
+        'Senior',
+      ),
+    );
   });
 
   it('ignores the saved category for a guest', async () => {
     localStorage.setItem('fairfare.riderCategoryId', '5');
     render(<TripSearch isGuest />);
 
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Senior' })).toBeInTheDocument());
-    expect(screen.getByLabelText(/Rider category/i)).toHaveDisplayValue('Adult');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('option', { name: 'Senior' }),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText(/Rider category/i)).toHaveDisplayValue(
+      'Adult',
+    );
   });
 
   it('opens the Rider Profile from the Main Screen', async () => {
@@ -101,7 +141,9 @@ describe('Rider Profile', () => {
 
     await user.click(screen.getByRole('button', { name: 'Rider Profile' }));
 
-    expect(screen.getByRole('heading', { name: 'Rider Profile' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Rider Profile' }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -110,11 +152,17 @@ describe('Choose a payment method message', () => {
     const user = userEvent.setup();
     render(<RiderProfile />);
 
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Senior' })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('option', { name: 'Senior' }),
+      ).toBeInTheDocument(),
+    );
     await user.selectOptions(screen.getByLabelText('Rider category'), 'Senior');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Choose a payment method');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Choose a payment method',
+    );
     expect(localStorage.getItem('fairfare.paymentMethod')).toBeNull();
   });
 

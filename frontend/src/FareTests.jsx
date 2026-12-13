@@ -1,9 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import "./StartingPointInput.css";
-import { PRESTO, getOfficialFareMessage, findAdultCategoryId } from "./fareTestForm.js";
+import { useEffect, useRef, useState } from 'react';
+import './StartingPointInput.css';
+import {
+  PRESTO,
+  getOfficialFareMessage,
+  findAdultCategoryId,
+} from './fareTestForm.js';
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
+// Stop name input with suggestions, used for the From and To fields of a test trip.
 function StopSuggestionInput({ id, label, value, onChangeText, onSelectStop }) {
   const [suggestions, setSuggestions] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -19,7 +24,7 @@ function StopSuggestionInput({ id, label, value, onChangeText, onSelectStop }) {
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
-          `${API_URL}/api/stops/search?q=${encodeURIComponent(value.trim())}`
+          `${API_URL}/api/stops/search?q=${encodeURIComponent(value.trim())}`,
         );
         if (!ignore && res.ok) {
           const data = await res.json();
@@ -86,20 +91,21 @@ function StopSuggestionInput({ id, label, value, onChangeText, onSelectStop }) {
   );
 }
 
+// The result text for a test trip: Pass, Fail with the difference, or not run yet.
 function formatTestResult(test) {
   const hasCalculatedFare =
     test.calculated_fare !== null &&
     test.calculated_fare !== undefined &&
-    test.calculated_fare !== "" &&
+    test.calculated_fare !== '' &&
     Number.isFinite(Number(test.calculated_fare));
   const hasOfficialFare =
     test.official_fare !== null &&
     test.official_fare !== undefined &&
-    test.official_fare !== "" &&
+    test.official_fare !== '' &&
     Number.isFinite(Number(test.official_fare));
 
   if (!hasCalculatedFare || !hasOfficialFare) {
-    return test.result ?? "";
+    return test.result ?? '';
   }
 
   const calcCents = Math.round(Number(test.calculated_fare) * 100);
@@ -107,30 +113,34 @@ function formatTestResult(test) {
   const calcFormatted = `$${(calcCents / 100).toFixed(2)}`;
   const officialFormatted = `$${(officialCents / 100).toFixed(2)}`;
 
-  if (test.result === "Pass" || (test.result !== "Fail" && calcCents === officialCents)) {
-    return "Pass";
+  if (
+    test.result === 'Pass' ||
+    (test.result !== 'Fail' && calcCents === officialCents)
+  ) {
+    return 'Pass';
   }
 
-  if (test.result === "Fail" || calcCents !== officialCents) {
+  if (test.result === 'Fail' || calcCents !== officialCents) {
     const diffFormatted = `$${(Math.abs(calcCents - officialCents) / 100).toFixed(2)}`;
     return `Fail (FairFare: ${calcFormatted}, Official: ${officialFormatted}, Diff: ${diffFormatted})`;
   }
 
-  return test.result ?? "";
+  return test.result ?? '';
 }
 
+// Fare Tests screen: enter test trips, run them and see Pass or Fail.
 export default function FareTests() {
   const [categories, setCategories] = useState([]);
-  const [startText, setStartText] = useState("");
+  const [startText, setStartText] = useState('');
   const [startStop, setStartStop] = useState(null);
-  const [destText, setDestText] = useState("");
+  const [destText, setDestText] = useState('');
   const [destStop, setDestStop] = useState(null);
-  const [categoryId, setCategoryId] = useState("");
+  const [categoryId, setCategoryId] = useState('');
   const [paymentMethod, setPaymentMethod] = useState(PRESTO);
-  const [officialFare, setOfficialFare] = useState("");
+  const [officialFare, setOfficialFare] = useState('');
   const [savedTests, setSavedTests] = useState([]);
   const [runningId, setRunningId] = useState(null);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState('');
 
   async function loadData() {
     try {
@@ -144,7 +154,10 @@ export default function FareTests() {
         const list = Array.isArray(catData) ? catData : [];
         setCategories(list);
         if (list.length > 0) {
-          setCategoryId((prev) => prev || findAdultCategoryId(list) || String(list[0].category_id));
+          setCategoryId(
+            (prev) =>
+              prev || findAdultCategoryId(list) || String(list[0].category_id),
+          );
         }
       }
 
@@ -153,7 +166,7 @@ export default function FareTests() {
         setSavedTests(Array.isArray(testData) ? testData : []);
       }
     } catch (err) {
-      console.error("Failed to load Fare Tests:", err);
+      console.error('Failed to load Fare Tests:', err);
     }
   }
 
@@ -172,7 +185,12 @@ export default function FareTests() {
           const list = Array.isArray(catData) ? catData : [];
           setCategories(list);
           if (list.length > 0) {
-            setCategoryId((prev) => prev || findAdultCategoryId(list) || String(list[0].category_id));
+            setCategoryId(
+              (prev) =>
+                prev ||
+                findAdultCategoryId(list) ||
+                String(list[0].category_id),
+            );
           }
         }
 
@@ -181,7 +199,7 @@ export default function FareTests() {
           setSavedTests(Array.isArray(testData) ? testData : []);
         }
       } catch (err) {
-        console.error("Failed to load Fare Tests:", err);
+        console.error('Failed to load Fare Tests:', err);
       }
     })();
 
@@ -192,10 +210,10 @@ export default function FareTests() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    setMessage("");
+    setMessage('');
 
     if (!startStop || !destStop) {
-      setMessage("Select both From and To stops from the suggestions.");
+      setMessage('Select both From and To stops from the suggestions.');
       return;
     }
 
@@ -208,51 +226,51 @@ export default function FareTests() {
 
     // Fallback values: Adult when no category is chosen, PRESTO when no payment method is chosen.
     const chosenCategoryId = categoryId || findAdultCategoryId(categories);
-    const chosenPaymentMethod = paymentMethod === "" ? PRESTO : paymentMethod;
+    const chosenPaymentMethod = paymentMethod === '' ? PRESTO : paymentMethod;
 
     try {
       const res = await fetch(`${API_URL}/api/fare-tests`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           origin_stop_id: startStop.stop_id,
           destination_stop_id: destStop.stop_id,
           category_id: Number(chosenCategoryId),
           payment_method: Number(chosenPaymentMethod),
-          official_fare: Number(officialFare.trim().replace("$", "")),
+          official_fare: Number(officialFare.trim().replace('$', '')),
         }),
       });
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        setMessage(errData.error || "Failed to save test trip.");
+        setMessage(errData.error || 'Failed to save test trip.');
         return;
       }
 
-      setStartText("");
+      setStartText('');
       setStartStop(null);
-      setDestText("");
+      setDestText('');
       setDestStop(null);
-      setOfficialFare("");
-      setMessage("Test trip saved.");
+      setOfficialFare('');
+      setMessage('Test trip saved.');
       await loadData();
     } catch {
-      setMessage("Failed to save test trip.");
+      setMessage('Failed to save test trip.');
     }
   }
 
   async function runTests(id) {
-    setRunningId(id ?? "all");
-    setMessage("");
+    setRunningId(id ?? 'all');
+    setMessage('');
     try {
       const url = id
         ? `${API_URL}/api/fare-tests/${id}/run`
         : `${API_URL}/api/fare-tests/run-all`;
-      const res = await fetch(url, { method: "POST" });
-      if (!res.ok) throw new Error("run failed");
+      const res = await fetch(url, { method: 'POST' });
+      if (!res.ok) throw new Error('run failed');
       await loadData();
     } catch {
-      setMessage("Could not run the fare test.");
+      setMessage('Could not run the fare test.');
     } finally {
       setRunningId(null);
     }
@@ -265,13 +283,13 @@ export default function FareTests() {
       <form
         onSubmit={handleSubmit}
         style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "flex-end",
-          gap: "12px",
-          border: "1px solid #ccc",
-          padding: "12px",
-          borderRadius: "6px",
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'flex-end',
+          gap: '12px',
+          border: '1px solid #ccc',
+          padding: '12px',
+          borderRadius: '6px',
         }}
       >
         <StopSuggestionInput
@@ -325,11 +343,16 @@ export default function FareTests() {
             inputMode="decimal"
             value={officialFare}
             onChange={(e) => setOfficialFare(e.target.value)}
-            aria-invalid={message === "Enter the official fare" || message === "Enter a fare in dollars and cents"}
+            aria-invalid={
+              message === 'Enter the official fare' ||
+              message === 'Enter a fare in dollars and cents'
+            }
           />
         </div>
 
-        <button type="submit" disabled={!categoryId}>Add test trip</button>
+        <button type="submit" disabled={!categoryId}>
+          Add test trip
+        </button>
       </form>
 
       {message && <p role="status">{message}</p>}
@@ -342,7 +365,7 @@ export default function FareTests() {
             onClick={() => runTests()}
             disabled={runningId !== null}
           >
-            {runningId === "all" ? "Running tests..." : "Run all tests"}
+            {runningId === 'all' ? 'Running tests...' : 'Run all tests'}
           </button>
         )}
         {savedTests.length === 0 ? (
@@ -361,17 +384,22 @@ export default function FareTests() {
             <tbody>
               {savedTests.map((test) => {
                 const fromLabel = test.origin_stop_name || test.origin_stop_id;
-                const toLabel = test.destination_stop_name || test.destination_stop_id;
+                const toLabel =
+                  test.destination_stop_name || test.destination_stop_id;
                 const categoryLabel = test.category_name || test.category_id;
-                const paymentLabel = Number(test.payment_method) === 1 ? "PRESTO" : "Cash";
+                const paymentLabel =
+                  Number(test.payment_method) === 1 ? 'PRESTO' : 'Cash';
                 const tripSummary = `${fromLabel} -> ${toLabel} (${categoryLabel}, ${paymentLabel})`;
                 const officialValue =
-                  test.official_fare === null || test.official_fare === undefined || test.official_fare === ""
-                    ? ""
+                  test.official_fare === null ||
+                  test.official_fare === undefined ||
+                  test.official_fare === ''
+                    ? ''
                     : `$${Number(test.official_fare).toFixed(2)}`;
                 const fairFareValue =
-                  test.calculated_fare === null || test.calculated_fare === undefined
-                    ? ""
+                  test.calculated_fare === null ||
+                  test.calculated_fare === undefined
+                    ? ''
                     : `$${Number(test.calculated_fare).toFixed(2)}`;
                 const resultValue = formatTestResult(test);
 
@@ -388,7 +416,7 @@ export default function FareTests() {
                         disabled={runningId !== null}
                         aria-label={`Run test ${tripSummary}`}
                       >
-                        {runningId === test.test_id ? "Running..." : "Run"}
+                        {runningId === test.test_id ? 'Running...' : 'Run'}
                       </button>
                     </td>
                   </tr>

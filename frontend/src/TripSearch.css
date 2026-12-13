@@ -31,10 +31,10 @@
   border: 1px solid #ccc;
   border-radius: 4px;
   background-color: #fff;
-   color: #222;
+  color: #222;
 }
 
-.trip-search button[type="submit"] {
+.trip-search button[type='submit'] {
   align-self: flex-start;
   padding: 10px 24px;
   font-size: 16px;
@@ -46,7 +46,7 @@
   cursor: pointer;
 }
 
-.trip-search button[type="submit"]:disabled {
+.trip-search button[type='submit']:disabled {
   background-color: #6c757d;
   cursor: not-allowed;
   opacity: 0.7;
@@ -59,12 +59,11 @@
 }
 
 /* Highlight an empty From or To field after Search is clicked */
-.trip-search input[aria-invalid="true"] {
+.trip-search input[aria-invalid='true'] {
   border: 2px solid #d32f2f;
   outline-color: #d32f2f;
   background-color: #fff5f5;
 }
-
 
 .trip-search .departure-time-hint {
   margin-block-start: -10px;
