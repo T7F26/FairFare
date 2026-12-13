@@ -3,19 +3,26 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const yazl = require("yazl");
-const { validateGtfsUpload, GtfsValidationError } = require("../src/validation/gtfs");
+const {
+  validateGtfsUpload,
+  GtfsValidationError,
+} = require("../src/validation/gtfs");
 
 // Each call creates a fresh, fictional feed so one test cannot change another.
 // Keep the IDs linked across tables when building a new valid example.
 function fixture() {
   // The named timezone also exercises the validator's IANA timezone check.
   return {
-    "agency.txt": "agency_id,agency_name,agency_url,agency_timezone\nA1,Example Transit,https://example.test/transit,America/Toronto\n",
-    "stops.txt": "stop_id,stop_name,stop_lat,stop_lon\nS1,Central Station,43.59,-79.64\nS2,Example Park,43.68,-79.62\n",
+    "agency.txt":
+      "agency_id,agency_name,agency_url,agency_timezone\nA1,Example Transit,https://example.test/transit,America/Toronto\n",
+    "stops.txt":
+      "stop_id,stop_name,stop_lat,stop_lon\nS1,Central Station,43.59,-79.64\nS2,Example Park,43.68,-79.62\n",
     "routes.txt": "route_id,agency_id,route_short_name,route_type\nR1,A1,7,3\n",
     "trips.txt": "route_id,service_id,trip_id\nR1,WK,T1\n",
-    "stop_times.txt": "trip_id,arrival_time,departure_time,stop_id,stop_sequence\nT1,08:00:00,08:00:00,S1,1\nT1,08:20:00,08:20:00,S2,2\n",
-    "calendar.txt": "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nWK,1,1,1,1,1,0,0,20260101,20261231\n",
+    "stop_times.txt":
+      "trip_id,arrival_time,departure_time,stop_id,stop_sequence\nT1,08:00:00,08:00:00,S1,1\nT1,08:20:00,08:20:00,S2,2\n",
+    "calendar.txt":
+      "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nWK,1,1,1,1,1,0,0,20260101,20261231\n",
   };
 }
 
@@ -24,7 +31,11 @@ function fixture() {
 function zip(files, options = {}) {
   const archive = new yazl.ZipFile();
   for (const [name, content] of Object.entries(files)) {
-    archive.addBuffer(Buffer.isBuffer(content) ? content : Buffer.from(content), name, options);
+    archive.addBuffer(
+      Buffer.isBuffer(content) ? content : Buffer.from(content),
+      name,
+      options,
+    );
   }
   return new Promise((resolve, reject) => {
     // ZIP output arrives in chunks; validation starts after the full buffer exists.
@@ -40,14 +51,19 @@ function zip(files, options = {}) {
 // Most rejection cases change one file and share these error-contract checks.
 // Diagnostic detail helps developers; the stable code identifies the failure type.
 async function expectError(files, code = "INVALID_GTFS", options) {
-  await assert.rejects(validateGtfsUpload(await zip(files), options), (error) => {
-    assert.ok(error instanceof GtfsValidationError);
-    assert.equal(error.code, code);
-    if (code === "INVALID_GTFS") assert.equal(error.message, "File could not be read");
-    if (code === "FILE_UNREADABLE") assert.equal(error.message, "File could not be read");
-    assert.equal(typeof error.detail, "string");
-    return true;
-  });
+  await assert.rejects(
+    validateGtfsUpload(await zip(files), options),
+    (error) => {
+      assert.ok(error instanceof GtfsValidationError);
+      assert.equal(error.code, code);
+      if (code === "INVALID_GTFS")
+        assert.equal(error.message, "File could not be read");
+      if (code === "FILE_UNREADABLE")
+        assert.equal(error.message, "File could not be read");
+      assert.equal(typeof error.detail, "string");
+      return true;
+    },
+  );
 }
 
 // Accepted examples establish the minimum supported scheduled-feed structure.
@@ -56,7 +72,9 @@ test("a valid minimal scheduled feed needs no optional fare files and returns co
   assert.equal(result.valid, true);
   // No trusted mapping was supplied, so agency identity must remain unverified.
   assert.deepEqual(result.agencyCheck, { status: "skipped" });
-  assert.deepEqual(result.agencies, [{ id: "A1", name: "Example Transit", url: "https://example.test/transit" }]);
+  assert.deepEqual(result.agencies, [
+    { id: "A1", name: "Example Transit", url: "https://example.test/transit" },
+  ]);
   assert.equal(result.recordCounts["agency.txt"], 1);
   assert.equal(result.recordCounts["stops.txt"], 2);
   assert.equal(result.recordCounts["routes.txt"], 1);
@@ -69,7 +87,8 @@ test("a valid minimal scheduled feed needs no optional fare files and returns co
 test("calendar_dates may define all service when calendar.txt is absent", async () => {
   const files = fixture();
   delete files["calendar.txt"];
-  files["calendar_dates.txt"] = "service_id,date,exception_type\nWK,20261113,1\n";
+  files["calendar_dates.txt"] =
+    "service_id,date,exception_type\nWK,20261113,1\n";
   const result = await validateGtfsUpload(await zip(files));
   assert.equal(result.valid, true);
   assert.equal(result.recordCounts["calendar_dates.txt"], 1);
@@ -78,7 +97,8 @@ test("calendar_dates may define all service when calendar.txt is absent", async 
 test("CSV accepts UTF-8 BOM, CRLF, quoted commas and escaped quotation marks", async () => {
   const files = fixture();
   // These escapes describe actual BOM/line-ending bytes and CSV-escaped quotes.
-  files["stops.txt"] = '\ufeffstop_id,stop_name,stop_lat,stop_lon\r\nS1,"Central, \"\"Station\"\"",43.59,-79.64\r\nS2,Example Park,43.68,-79.62\r\n';
+  files["stops.txt"] =
+    '\ufeffstop_id,stop_name,stop_lat,stop_lon\r\nS1,"Central, \"\"Station\"\"",43.59,-79.64\r\nS2,Example Park,43.68,-79.62\r\n';
   const result = await validateGtfsUpload(await zip(files));
   assert.equal(result.tables["stops.txt"][0].stop_name, 'Central, "Station"');
 });
@@ -86,7 +106,10 @@ test("CSV accepts UTF-8 BOM, CRLF, quoted commas and escaped quotation marks", a
 test("stop coordinates may have leading and trailing spaces", async () => {
   const files = fixture();
   // Some GTFS feeds pad both coordinate fields with spaces.
-  files["stops.txt"] = files["stops.txt"].replace("43.59,-79.64", "  43.59  ,  -79.64  ");
+  files["stops.txt"] = files["stops.txt"].replace(
+    "43.59,-79.64",
+    "  43.59  ,  -79.64  ",
+  );
   const result = await validateGtfsUpload(await zip(files));
   assert.equal(result.valid, true);
 });
@@ -107,8 +130,12 @@ test("valid shape points are returned and a schedule without shapes still valida
 });
 
 test("shape points require valid fields, coordinates and unique integer sequences", async () => {
-  const headers = "shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence,shape_dist_traveled\n";
-  await expectError({ ...fixture(), "shapes.txt": "shape_id,shape_pt_lat\nSH1,43.59\n" });
+  const headers =
+    "shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence,shape_dist_traveled\n";
+  await expectError({
+    ...fixture(),
+    "shapes.txt": "shape_id,shape_pt_lat\nSH1,43.59\n",
+  });
   for (const content of [
     "SH1,91,-79.64,1,\n",
     "SH1,43.59,-181,1,\n",
@@ -126,7 +153,14 @@ test("shape points require valid fields, coordinates and unique integer sequence
 // Rejection cases remove or corrupt one requirement at a time.
 // Starting from the same valid feed makes the reason for each failure easier to see.
 test("missing core files or both service-calendar files are invalid GTFS", async () => {
-  for (const file of ["agency.txt", "stops.txt", "routes.txt", "trips.txt", "stop_times.txt", "calendar.txt"]) {
+  for (const file of [
+    "agency.txt",
+    "stops.txt",
+    "routes.txt",
+    "trips.txt",
+    "stop_times.txt",
+    "calendar.txt",
+  ]) {
     const files = fixture();
     delete files[file];
     await expectError(files);
@@ -137,32 +171,49 @@ test("missing required columns and duplicate CSV headers are rejected", async ()
   for (const content of [
     "stop_name,stop_lat,stop_lon\nCentral Station,43.59,-79.64\n",
     "stop_id,stop_id,stop_lat,stop_lon\nS1,S1,43.59,-79.64\n",
-  ]) await expectError({ ...fixture(), "stops.txt": content });
+  ])
+    await expectError({ ...fixture(), "stops.txt": content });
 });
 
 test("blank required values and header-only core tables are rejected", async () => {
-  await expectError({ ...fixture(), "trips.txt": "route_id,service_id,trip_id\nR1,WK,   \n" });
-  await expectError({ ...fixture(), "stops.txt": "stop_id,stop_name,stop_lat,stop_lon\n" });
-  await expectError({ ...fixture(), "agency.txt": "agency_id,agency_name,agency_url,agency_timezone\nA1,,https://example.test,America/Toronto\n" });
+  await expectError({
+    ...fixture(),
+    "trips.txt": "route_id,service_id,trip_id\nR1,WK,   \n",
+  });
+  await expectError({
+    ...fixture(),
+    "stops.txt": "stop_id,stop_name,stop_lat,stop_lon\n",
+  });
+  await expectError({
+    ...fixture(),
+    "agency.txt":
+      "agency_id,agency_name,agency_url,agency_timezone\nA1,,https://example.test,America/Toronto\n",
+  });
 });
 
 test("bad quoting, inconsistent column counts, invalid UTF-8 and control characters fail", async () => {
   for (const content of [
-    "stop_id,stop_name,stop_lat,stop_lon\nS1,\"unterminated,43,-79\n",
+    'stop_id,stop_name,stop_lat,stop_lon\nS1,"unterminated,43,-79\n',
     "stop_id,stop_name,stop_lat,stop_lon\nS1,Central Station,43\n",
     "stop_id,stop_name,stop_lat,stop_lon\nS1,Central\tStation,43,-79\n",
     Buffer.from([0xff, 0xfe, 0x00]),
-  ]) await expectError({ ...fixture(), "stops.txt": content });
+  ])
+    await expectError({ ...fixture(), "stops.txt": content });
 });
 
 test("non-ZIP and truncated ZIP data report unreadable files", async () => {
   await assert.rejects(validateGtfsUpload(Buffer.from("not a ZIP")), {
-    code: "FILE_UNREADABLE", message: "File could not be read",
+    code: "FILE_UNREADABLE",
+    message: "File could not be read",
   });
   const buffer = await zip(fixture());
-  await assert.rejects(validateGtfsUpload(buffer.subarray(0, buffer.length - 10)), {
-    code: "FILE_UNREADABLE", message: "File could not be read",
-  });
+  await assert.rejects(
+    validateGtfsUpload(buffer.subarray(0, buffer.length - 10)),
+    {
+      code: "FILE_UNREADABLE",
+      message: "File could not be read",
+    },
+  );
 });
 
 test("a ZIP entry with altered bytes and an unchanged size fails CRC validation", async () => {
@@ -173,7 +224,10 @@ test("a ZIP entry with altered bytes and an unchanged size fails CRC validation"
   assert.ok(offset > 0);
   // XOR flips one bit while preserving both the buffer length and ZIP metadata.
   buffer[offset] ^= 1;
-  await assert.rejects(validateGtfsUpload(buffer), { code: "FILE_UNREADABLE", message: "File could not be read" });
+  await assert.rejects(validateGtfsUpload(buffer), {
+    code: "FILE_UNREADABLE",
+    message: "File could not be read",
+  });
 });
 
 test("duplicate IDs and numerically duplicate stop sequences are invalid", async () => {
@@ -185,7 +239,9 @@ test("duplicate IDs and numerically duplicate stop sequences are invalid", async
   await expectError(duplicateStop);
   // Stop sequences are numbers: textual "01" must collide with sequence "1".
   const duplicateSequence = fixture();
-  duplicateSequence["stop_times.txt"] = duplicateSequence["stop_times.txt"].replace("S2,2", "S2,01");
+  duplicateSequence["stop_times.txt"] = duplicateSequence[
+    "stop_times.txt"
+  ].replace("S2,2", "S2,01");
   await expectError(duplicateSequence);
 });
 
@@ -226,7 +282,8 @@ test("invalid coordinates, calendar values, route types and malformed or backwar
 test("times after midnight and blank intermediate approximate times are supported", async () => {
   const files = fixture();
   // GTFS service days can exceed 24 hours; timepoint=0 permits an untimed middle stop.
-  files["stop_times.txt"] = "trip_id,arrival_time,departure_time,stop_id,stop_sequence,timepoint\nT1,25:00:00,25:00:00,S1,1,1\nT1,,,S2,2,0\nT1,25:20:00,25:20:00,S1,3,1\n";
+  files["stop_times.txt"] =
+    "trip_id,arrival_time,departure_time,stop_id,stop_sequence,timepoint\nT1,25:00:00,25:00:00,S1,1,1\nT1,,,S2,2,0\nT1,25:20:00,25:20:00,S1,3,1\n";
   const result = await validateGtfsUpload(await zip(files));
   assert.equal(result.valid, true);
   assert.equal(result.recordCounts["stop_times.txt"], 3);
@@ -236,16 +293,23 @@ test("times after midnight and blank intermediate approximate times are supporte
 test("multiple agencies are supported with IDs and valid route-agency references", async () => {
   const files = fixture();
   // Multiple agencies need distinct IDs so each route can identify its operator.
-  files["agency.txt"] += "A2,Second Example Transit,https://second.example.test,America/Toronto\n";
+  files["agency.txt"] +=
+    "A2,Second Example Transit,https://second.example.test,America/Toronto\n";
   files["routes.txt"] += "R2,A2,8,3\n";
   const result = await validateGtfsUpload(await zip(files));
   assert.equal(result.valid, true);
   assert.equal(result.agencies.length, 2);
   assert.equal(result.agencies[1].id, "A2");
   assert.deepEqual(result.agencyCheck, { status: "skipped" });
-  const missingId = { ...files, "agency.txt": files["agency.txt"].replace("A2,Second", ",Second") };
+  const missingId = {
+    ...files,
+    "agency.txt": files["agency.txt"].replace("A2,Second", ",Second"),
+  };
   await expectError(missingId);
-  const missingRouteAgency = { ...files, "routes.txt": files["routes.txt"].replace("R2,A2", "R2,") };
+  const missingRouteAgency = {
+    ...files,
+    "routes.txt": files["routes.txt"].replace("R2,A2", "R2,"),
+  };
   await expectError(missingRouteAgency);
 });
 
@@ -262,23 +326,35 @@ test("a supplied sync or async agency matcher receives read-only agency rows", a
     assert.equal(rows[0].agency_name, "Example Transit");
     assert.equal(rows[0].agency_url, "https://example.test/transit");
     // Strict mode turns attempted edits to frozen inputs into observable errors.
-    assert.throws(() => { rows[0].agency_name = "Changed"; }, TypeError);
-    assert.throws(() => { rows.push({}); }, TypeError);
+    assert.throws(() => {
+      rows[0].agency_name = "Changed";
+    }, TypeError);
+    assert.throws(() => {
+      rows.push({});
+    }, TypeError);
     matchedRows.push(rows);
     return rows[0].agency_url === "https://example.test/transit";
   }
-  const synchronous = await validateGtfsUpload(buffer, { agencyMatcher: matcher });
-  const asynchronous = await validateGtfsUpload(buffer, { agencyMatcher: async (rows) => matcher(rows) });
+  const synchronous = await validateGtfsUpload(buffer, {
+    agencyMatcher: matcher,
+  });
+  const asynchronous = await validateGtfsUpload(buffer, {
+    agencyMatcher: async (rows) => matcher(rows),
+  });
   assert.deepEqual(synchronous.agencyCheck, { status: "matched" });
   assert.deepEqual(asynchronous.agencyCheck, { status: "matched" });
   assert.equal(matchedRows.length, 2);
-  assert.equal(synchronous.tables["agency.txt"][0].agency_name, "Example Transit");
+  assert.equal(
+    synchronous.tables["agency.txt"][0].agency_name,
+    "Example Transit",
+  );
 });
 
 test("multiple agencies must use the same timezone", async () => {
   const files = fixture();
   // Both names are valid timezones; the failure is their disagreement within one feed.
-  files["agency.txt"] += "A2,Second Example Transit,https://second.example.test,America/Vancouver\n";
+  files["agency.txt"] +=
+    "A2,Second Example Transit,https://second.example.test,America/Vancouver\n";
   files["routes.txt"] += "R2,A2,8,3\n";
   await expectError(files);
 });
@@ -286,36 +362,48 @@ test("multiple agencies must use the same timezone", async () => {
 // Unsupported scheduling features have a separate outcome from malformed core data.
 test("unsupported Flex data gets a specific feature error rather than a false validity claim", async () => {
   const files = fixture();
-  files["stop_times.txt"] = "trip_id,arrival_time,departure_time,stop_id,stop_sequence,location_id\nT1,08:00:00,08:00:00,,1,ZONE1\nT1,08:20:00,08:20:00,,2,ZONE1\n";
+  files["stop_times.txt"] =
+    "trip_id,arrival_time,departure_time,stop_id,stop_sequence,location_id\nT1,08:00:00,08:00:00,,1,ZONE1\nT1,08:20:00,08:20:00,,2,ZONE1\n";
   files["locations.geojson"] = '{"type":"FeatureCollection","features":[]}';
   await expectError(files, "UNSUPPORTED_GTFS");
 });
 
 test("stop-based pickup/drop-off windows are explicitly unsupported", async () => {
   const files = fixture();
-  files["stop_times.txt"] = "trip_id,arrival_time,departure_time,stop_id,stop_sequence,start_pickup_drop_off_window,end_pickup_drop_off_window\nT1,08:00:00,08:00:00,S1,1,08:00:00,08:10:00\nT1,08:20:00,08:20:00,S2,2,08:20:00,08:30:00\n";
+  files["stop_times.txt"] =
+    "trip_id,arrival_time,departure_time,stop_id,stop_sequence,start_pickup_drop_off_window,end_pickup_drop_off_window\nT1,08:00:00,08:00:00,S1,1,08:00:00,08:10:00\nT1,08:20:00,08:20:00,S2,2,08:20:00,08:30:00\n";
   await expectError(files, "UNSUPPORTED_GTFS");
-  files["stop_times.txt"] = "trip_id,stop_id,stop_sequence,start_pickup_drop_off_window,end_pickup_drop_off_window\nT1,S1,1,08:00:00,08:10:00\nT1,S2,2,08:20:00,08:30:00\n";
+  files["stop_times.txt"] =
+    "trip_id,stop_id,stop_sequence,start_pickup_drop_off_window,end_pickup_drop_off_window\nT1,S1,1,08:00:00,08:10:00\nT1,S2,2,08:20:00,08:30:00\n";
   await expectError(files, "UNSUPPORTED_GTFS");
 });
 
 test("a reliable mapping mismatch returns the story message without diagnostic leakage", async () => {
-  await assert.rejects(validateGtfsUpload(await zip(fixture()), { agencyMatcher: () => false }), (error) => {
-    assert.ok(error instanceof GtfsValidationError);
-    assert.equal(error.code, "AGENCY_MISMATCH");
-    assert.equal(error.message, "This file does not match the chosen agency");
-    // Serialized errors expose the public contract while keeping diagnostic detail private.
-    assert.deepEqual(error.toJSON(), { code: "AGENCY_MISMATCH", message: "This file does not match the chosen agency" });
-    assert.deepEqual(JSON.parse(JSON.stringify(error)), error.toJSON());
-    assert.equal(Object.hasOwn(error.toJSON(), "detail"), false);
-    return true;
-  });
+  await assert.rejects(
+    validateGtfsUpload(await zip(fixture()), { agencyMatcher: () => false }),
+    (error) => {
+      assert.ok(error instanceof GtfsValidationError);
+      assert.equal(error.code, "AGENCY_MISMATCH");
+      assert.equal(error.message, "This file does not match the chosen agency");
+      // Serialized errors expose the public contract while keeping diagnostic detail private.
+      assert.deepEqual(error.toJSON(), {
+        code: "AGENCY_MISMATCH",
+        message: "This file does not match the chosen agency",
+      });
+      assert.deepEqual(JSON.parse(JSON.stringify(error)), error.toJSON());
+      assert.equal(Object.hasOwn(error.toJSON(), "detail"), false);
+      return true;
+    },
+  );
 });
 
 test("an agency matcher must return a boolean, not a truthy or empty value", async () => {
   const buffer = await zip(fixture());
   for (const value of [undefined, null, "yes", 1, {}]) {
-    await assert.rejects(validateGtfsUpload(buffer, { agencyMatcher: () => value }), TypeError);
+    await assert.rejects(
+      validateGtfsUpload(buffer, { agencyMatcher: () => value }),
+      TypeError,
+    );
   }
 });
 
@@ -323,21 +411,42 @@ test("sync and async agency lookup failures propagate unchanged", async () => {
   // A failed lookup must stay distinguishable from an uploaded-file validation error.
   const buffer = await zip(fixture());
   const lookupFailure = new Error("Example lookup unavailable");
-  for (const agencyMatcher of [() => { throw lookupFailure; }, async () => { throw lookupFailure; }]) {
-    await assert.rejects(validateGtfsUpload(buffer, { agencyMatcher }), (error) => error === lookupFailure);
+  for (const agencyMatcher of [
+    () => {
+      throw lookupFailure;
+    },
+    async () => {
+      throw lookupFailure;
+    },
+  ]) {
+    await assert.rejects(
+      validateGtfsUpload(buffer, { agencyMatcher }),
+      (error) => error === lookupFailure,
+    );
   }
 });
 
 test("ZIP bytes, expanded file/total bytes, entry counts and parsed rows are bounded", async () => {
   // Tiny per-test limits exercise each guard without allocating a genuinely large upload.
   const buffer = await zip(fixture());
-  for (const limits of [{ zipBytes: 10 }, { fileBytes: 20 }, { totalBytes: 100 }, { entries: 2 }, { rows: 3 }]) {
-    await assert.rejects(validateGtfsUpload(buffer, { limits }), { code: "FILE_UNREADABLE" });
+  for (const limits of [
+    { zipBytes: 10 },
+    { fileBytes: 20 },
+    { totalBytes: 100 },
+    { entries: 2 },
+    { rows: 3 },
+  ]) {
+    await assert.rejects(validateGtfsUpload(buffer, { limits }), {
+      code: "FILE_UNREADABLE",
+    });
   }
 });
 
 test("nested and traversal archive paths are rejected without extracting files", async () => {
-  await expectError({ ...fixture(), "nested/extra.txt": "example" }, "FILE_UNREADABLE");
+  await expectError(
+    { ...fixture(), "nested/extra.txt": "example" },
+    "FILE_UNREADABLE",
+  );
   const unsafe = await zip(fixture());
   // Rewrite both filename occurrences using equal-length text to retain the ZIP layout.
   // This bypasses the ZIP writer's own safe-name checks and exercises the reader instead.
@@ -370,7 +479,9 @@ test("a caller that awaits validation never imports a rejected feed or changes o
   await assert.rejects(validateThenImport(invalidBuffer));
   const wrongAgencyBuffer = await zip(fixture());
   const wrongAgencySnapshot = Buffer.from(wrongAgencyBuffer);
-  await assert.rejects(validateThenImport(wrongAgencyBuffer, { agencyMatcher: () => false }));
+  await assert.rejects(
+    validateThenImport(wrongAgencyBuffer, { agencyMatcher: () => false }),
+  );
   assert.equal(importCalls, 0);
   assert.deepEqual(oldRecords, snapshot);
   assert.deepEqual(invalidBuffer, invalidSnapshot);

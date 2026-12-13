@@ -16,6 +16,7 @@ const LOW_ROAD_FACTOR = 1.2;
 const HIGH_ROAD_FACTOR = 1.5;
 const EARTH_RADIUS_KM = 6371;
 
+// Degrees to radians, for the distance formula.
 function toRadians(degrees) {
   return (degrees * Math.PI) / 180;
 }
@@ -26,7 +27,9 @@ function straightLineKm(startLat, startLon, endLat, endLon) {
   const dLon = toRadians(endLon - startLon);
   const a =
     Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRadians(startLat)) * Math.cos(toRadians(endLat)) * Math.sin(dLon / 2) ** 2;
+    Math.cos(toRadians(startLat)) *
+      Math.cos(toRadians(endLat)) *
+      Math.sin(dLon / 2) ** 2;
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a));
 }
 
@@ -35,7 +38,11 @@ function meteredFare(distanceKm) {
   const extraKm = Math.max(0, distanceKm - TAXI_TARIFF.initialDistanceKm);
   // Small tolerance so floating point does not add an extra step.
   const steps = Math.ceil(extraKm / TAXI_TARIFF.stepDistanceKm - 1e-9);
-  return TAXI_TARIFF.initialCharge + steps * TAXI_TARIFF.stepCharge + TAXI_TARIFF.fuelSurcharge;
+  return (
+    TAXI_TARIFF.initialCharge +
+    steps * TAXI_TARIFF.stepCharge +
+    TAXI_TARIFF.fuelSurcharge
+  );
 }
 
 // Taxi estimate as a price range (rounded to whole dollars) for a trip.

@@ -1,9 +1,9 @@
-
 "use strict";
 
 const pool = require("./db");
 const { attachRouteFares, compareRoutesByLowestFare } = require("./routeFare");
 
+// The next Monday-to-Friday date after the given day, so fare tests always use weekday service.
 function nextWeekday(now = new Date()) {
   const date = new Date(now);
   date.setDate(date.getDate() + 1);
@@ -19,12 +19,14 @@ function nextWeekday(now = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
+// Turns the stored payment method number into the name the fare calculation uses.
 function paymentMethodName(value) {
   if (Number(value) === 0) return "cash";
   if (Number(value) === 1) return "presto";
   throw new Error("Invalid payment method");
 }
 
+// Runs one saved fare test: finds the routes, takes the cheapest fare and records Pass or Fail.
 async function runFareTest(testId) {
   const saved = await pool.query(
     `SELECT ft.*, s1.stop_lat AS start_lat, s1.stop_lon AS start_lon,
@@ -33,7 +35,7 @@ async function runFareTest(testId) {
        JOIN stops s1 ON s1.stop_id = ft.origin_stop_id
        JOIN stops s2 ON s2.stop_id = ft.destination_stop_id
       WHERE ft.test_id = $1`,
-    [testId]
+    [testId],
   );
 
   if (saved.rows.length === 0) return null;
@@ -50,7 +52,7 @@ async function runFareTest(testId) {
       trip.end_lon,
       "08:00:00",
       nextWeekday(),
-    ]
+    ],
   );
 
   const priced = await attachRouteFares(routes.rows, {
@@ -64,7 +66,7 @@ async function runFareTest(testId) {
         route.total_fare !== null &&
         route.total_fare !== undefined &&
         Number.isFinite(Number(route.total_fare)) &&
-        Number(route.total_fare) >= 0
+        Number(route.total_fare) >= 0,
     )
     .map((route) => ({
       ...route,
@@ -94,7 +96,7 @@ async function runFareTest(testId) {
             tested_at = NOW()
       WHERE test_id = $3
       RETURNING *`,
-    [calculatedFare, result, testId]
+    [calculatedFare, result, testId],
   );
 
   return {
@@ -102,8 +104,8 @@ async function runFareTest(testId) {
     difference:
       calculatedFare === null
         ? null
-        : (Math.round(calculatedFare * 100) -
-            Math.round(officialFare * 100)) / 100,
+        : (Math.round(calculatedFare * 100) - Math.round(officialFare * 100)) /
+          100,
   };
 }
 

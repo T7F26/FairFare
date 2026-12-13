@@ -1,4 +1,3 @@
-
 "use strict";
 
 const test = require("node:test");
@@ -62,23 +61,26 @@ test("returns each leg with stops in route order", async (t) => {
 
   assert.deepEqual(
     response.body.legs[0].stops.map((stop) => stop.stop_id),
-    ["A", "B"]
+    ["A", "B"],
   );
 
   assert.deepEqual(
     response.body.legs[1].stops.map((stop) => stop.stop_id),
-    ["B", "C"]
+    ["B", "C"],
   );
 
   assert.deepEqual(
     response.body.legs[0].stops.map((stop) => stop.stop_sequence),
-    [1, 2]
+    [1, 2],
   );
 
   assert.equal(response.body.legs[0].stops[0].stop_lat, 43.7);
   assert.equal(response.body.legs[1].stops[1].stop_lon, -79.35);
 
-  assert.match(calls[0].sql, /ORDER BY bounds\.leg_index, times\.stop_sequence/);
+  assert.match(
+    calls[0].sql,
+    /ORDER BY bounds\.leg_index, times\.stop_sequence/,
+  );
   assert.deepEqual(JSON.parse(calls[0].params[0]), [
     {
       trip_id: "trip1",
@@ -113,9 +115,10 @@ test("rejects missing or invalid route legs with HTTP 400", async (t) => {
   ];
 
   for (const legs of invalidInputs) {
-    const response = legs === null
-      ? await request(app).get(URL)
-      : await request(app).get(URL).query({ legs });
+    const response =
+      legs === null
+        ? await request(app).get(URL)
+        : await request(app).get(URL).query({ legs });
 
     assert.equal(response.status, 400, String(legs));
     assert.equal(response.body.code, "INVALID_ROUTE_PATH_LEGS");
@@ -127,9 +130,7 @@ test("rejects missing or invalid route legs with HTTP 400", async (t) => {
 test("returns 404 when a route path is unavailable", async (t) => {
   t.mock.method(pool, "query", async () => ({ rows: [] }));
 
-  const response = await request(app)
-    .get(URL)
-    .query({ legs: "trip1:A:B:1:2" });
+  const response = await request(app).get(URL).query({ legs: "trip1:A:B:1:2" });
 
   assert.equal(response.status, 404);
   assert.equal(response.body.code, "ROUTE_PATH_NOT_FOUND");
@@ -143,9 +144,7 @@ test("returns 500 when route path database lookup fails", async (t) => {
   const originalError = console.error;
   t.mock.method(console, "error", () => {});
 
-  const response = await request(app)
-    .get(URL)
-    .query({ legs: "trip1:A:B:1:2" });
+  const response = await request(app).get(URL).query({ legs: "trip1:A:B:1:2" });
 
   assert.equal(response.status, 500);
   assert.equal(response.body.code, "ROUTE_PATH_FAILED");
