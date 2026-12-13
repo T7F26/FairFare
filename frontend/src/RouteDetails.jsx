@@ -8,6 +8,7 @@ const AUTH_TOKEN_KEY = 'fairfare_auth_token';
 const RoutePathMap = lazy(() => import('./RoutePathMap.jsx'));
 const NO_MAP_PATH = 'This route does not have a map path available.';
 
+// Builds the route-path query (trip, stops and sequences) for each ride of a route.
 function makePathQuery(route, rides) {
   const legs = [];
 
@@ -19,19 +20,26 @@ function makePathQuery(route, rides) {
     const toSequence = route[`alight_stop_${ride}_sequence`];
     const ids = [trip, from, to];
 
-    if (ids.some((id) => typeof id !== 'string' || !id.trim()) ||
-        !Number.isInteger(fromSequence) || !Number.isInteger(toSequence) ||
-        fromSequence < 0 || fromSequence >= toSequence) {
+    if (
+      ids.some((id) => typeof id !== 'string' || !id.trim()) ||
+      !Number.isInteger(fromSequence) ||
+      !Number.isInteger(toSequence) ||
+      fromSequence < 0 ||
+      fromSequence >= toSequence
+    ) {
       return null;
     }
 
     // Encode IDs before joining so punctuation in a GTFS identifier cannot split a leg.
-    legs.push([...ids.map(encodeURIComponent), fromSequence, toSequence].join(':'));
+    legs.push(
+      [...ids.map(encodeURIComponent), fromSequence, toSequence].join(':'),
+    );
   }
 
   return new URLSearchParams({ legs: legs.join(',') });
 }
 
+// Turns the route-path response into map points, or null when a leg is missing.
 function readMapPath(legs, expectedLegCount) {
   if (!Array.isArray(legs) || legs.length !== expectedLegCount) return null;
 
@@ -42,12 +50,23 @@ function readMapPath(legs, expectedLegCount) {
     const points = [];
     for (const stop of leg.stops) {
       const values = [stop?.stop_lat, stop?.stop_lon];
-      if (values.some((value) => typeof value !== 'number' &&
-          (typeof value !== 'string' || !value.trim()))) return null;
+      if (
+        values.some(
+          (value) =>
+            typeof value !== 'number' &&
+            (typeof value !== 'string' || !value.trim()),
+        )
+      )
+        return null;
 
       const [lat, lon] = values.map(Number);
-      if (!Number.isFinite(lat) || !Number.isFinite(lon) ||
-          Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+      if (
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lon) ||
+        Math.abs(lat) > 90 ||
+        Math.abs(lon) > 180
+      )
+        return null;
       points.push([lat, lon]);
     }
 
@@ -112,9 +131,7 @@ function formatVehicle(vehicle) {
   const known = ['Streetcar', 'Subway train', 'Train', 'Bus'];
 
   return (
-    known.find(
-      (name) => name.toLowerCase() === key.toLowerCase()
-    ) || 'Unknown'
+    known.find((name) => name.toLowerCase() === key.toLowerCase()) || 'Unknown'
   );
 }
 
@@ -184,10 +201,7 @@ export default function RouteDetails({
   const currentMap = mapState?.route === route ? mapState : null;
 
   const hasMiddleRide = Boolean(
-    route.route_mid ||
-    route.agency_mid ||
-    route.depart_mid ||
-    route.arrive_mid
+    route.route_mid || route.agency_mid || route.depart_mid || route.arrive_mid,
   );
 
   const hasTransfer = Boolean(
@@ -197,11 +211,10 @@ export default function RouteDetails({
     route.transfer_stop_2 ||
     route.transfer_stop ||
     route.depart_2 ||
-    route.arrive_2
+    route.arrive_2,
   );
 
-  const firstTransferStop =
-    route.transfer_stop_1 || route.transfer_stop;
+  const firstTransferStop = route.transfer_stop_1 || route.transfer_stop;
 
   async function handleViewMap() {
     const rides = [1];
@@ -220,7 +233,9 @@ export default function RouteDetails({
     setMapState({ route, loading: true });
 
     try {
-      const response = await fetch(`${API_URL}/api/route-path?${query}`, { signal: controller.signal });
+      const response = await fetch(`${API_URL}/api/route-path?${query}`, {
+        signal: controller.signal,
+      });
       if (controller.signal.aborted) return;
       if (response.status === 404) {
         setMapState({ route, error: NO_MAP_PATH });
@@ -234,7 +249,10 @@ export default function RouteDetails({
       setMapState(path ? { route, path } : { route, error: NO_MAP_PATH });
     } catch {
       if (!controller.signal.aborted) {
-        setMapState({ route, error: 'Could not load the route map. Please try again.' });
+        setMapState({
+          route,
+          error: 'Could not load the route map. Please try again.',
+        });
       }
     }
   }
@@ -293,7 +311,11 @@ export default function RouteDetails({
       const data = await response.json().catch(() => ({}));
       const message = getSaveRouteMessage(response.status);
       if (!response.ok) {
-        throw new Error(response.status === 409 || response.status === 401 ? message : data.error || message);
+        throw new Error(
+          response.status === 409 || response.status === 401
+            ? message
+            : data.error || message,
+        );
       }
 
       setSaveMessage(message);
@@ -344,11 +366,7 @@ export default function RouteDetails({
       </p>
 
       <div className="row-actions">
-        <button
-          type="button"
-          onClick={handleSaveRoute}
-          disabled={saving}
-        >
+        <button type="button" onClick={handleSaveRoute} disabled={saving}>
           {saving ? 'Saving...' : 'Save route'}
         </button>
         <button
@@ -369,11 +387,7 @@ export default function RouteDetails({
         </p>
       )}
 
-      {saveError && (
-        <p role="alert">
-          {saveError}
-        </p>
-      )}
+      {saveError && <p role="alert">{saveError}</p>}
 
       {/* First ride */}
       <RideDetails
@@ -428,11 +442,7 @@ export default function RouteDetails({
 
       {/* Back button */}
       {onBack && (
-        <button
-          type="button"
-          className="fare-breakdown-back"
-          onClick={onBack}
-        >
+        <button type="button" className="fare-breakdown-back" onClick={onBack}>
           ← Back
         </button>
       )}

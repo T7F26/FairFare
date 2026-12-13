@@ -5,271 +5,298 @@
 // Story A8 - Publish Approved Changes, task #32: Publish button
 // Issue #250 - Reject fare change with reason & publish when resolved
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import NoFareDataNotice from './NoFareDataNotice.jsx'
-import PublishFeedback from './PublishFeedback.jsx'
+import { useCallback, useEffect, useRef, useState } from 'react';
+import NoFareDataNotice from './NoFareDataNotice.jsx';
+import PublishFeedback from './PublishFeedback.jsx';
 import {
   MISSING_REJECT_REASON_MESSAGE,
   formatRejectResultMessage,
   validateRejectReason,
-} from './reviewUpdatesHelpers.js'
-import './ReviewUpdates.css'
+} from './reviewUpdatesHelpers.js';
+import './ReviewUpdates.css';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
-const CHANGES_URL = `${API_URL}/api/admin/fare-changes`
-const SCHEDULE_PUBLISH_URL = `${API_URL}/api/admin/schedules/publish`
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+const CHANGES_URL = `${API_URL}/api/admin/fare-changes`;
+const SCHEDULE_PUBLISH_URL = `${API_URL}/api/admin/schedules/publish`;
 const importDateFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Toronto',
   month: 'short',
   day: 'numeric',
   year: 'numeric',
-})
+});
 
+// A trimmed name, or an empty string when there is none.
 function displayName(value) {
-  return typeof value === 'string' ? value.trim() : ''
+  return typeof value === 'string' ? value.trim() : '';
 }
 
+// The Review Updates heading with the agency and the import date.
 function reviewTitle(agencyName, uploadedAt) {
-  if (!agencyName) return 'Review updates'
+  if (!agencyName) return 'Review updates';
 
-  const date = typeof uploadedAt === 'string' ? new Date(uploadedAt) : null
-  const agencyTitle = `Review updates – ${agencyName}`
+  const date = typeof uploadedAt === 'string' ? new Date(uploadedAt) : null;
+  const agencyTitle = `Review updates – ${agencyName}`;
   return date && Number.isFinite(date.getTime())
     ? `${agencyTitle} (imported ${importDateFormat.format(date)})`
-    : agencyTitle
+    : agencyTitle;
 }
 
 // Shows a price like $3.50, or a dash when there is no old price.
 function formatPrice(price) {
-  if (price === null || price === undefined || price === '') return '—'
-  return `$${Number(price).toFixed(2)}`
+  if (price === null || price === undefined || price === '') return '—';
+  return `$${Number(price).toFixed(2)}`;
 }
 
 // Saves the fare status (and optional rejection reason) using the backend.
 async function saveStatus(fareId, status, reason = null) {
-  const payload = status === 'rejected' ? { status, reason } : { status }
+  const payload = status === 'rejected' ? { status, reason } : { status };
   const response = await fetch(
     `${CHANGES_URL}/${encodeURIComponent(fareId)}/status`,
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
-    }
-  )
+    },
+  );
 
   if (!response.ok) {
-    const body = await response.json().catch(() => null)
-    const err = new Error(body?.message || 'Saving the status failed')
-    err.code = body?.code
-    throw err
+    const body = await response.json().catch(() => null);
+    const err = new Error(body?.message || 'Saving the status failed');
+    err.code = body?.code;
+    throw err;
   }
 
-  return response.json().catch(() => ({}))
+  return response.json().catch(() => ({}));
 }
 
+// Review Updates screen: the changed fares with Approve, Reject and Publish.
 export default function ReviewUpdates({ onBackToImport }) {
-  const [changes, setChanges] = useState([])
-  const [pendingImport, setPendingImport] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [statuses, setStatuses] = useState({})
-  const [reasons, setReasons] = useState({})
-  const [rejectingId, setRejectingId] = useState(null)
-  const [rejectDrafts, setRejectDrafts] = useState({})
-  const [rejectErrors, setRejectErrors] = useState({})
-  const [saveError, setSaveError] = useState('')
-  const [confirmation, setConfirmation] = useState('')
-  const [savingIds, setSavingIds] = useState({})
-  const [publishing, setPublishing] = useState(false)
-  const [publishFeedback, setPublishFeedback] = useState(null)
-  const publishInFlight = useRef(false)
-  const latestLoad = useRef(0)
+  const [changes, setChanges] = useState([]);
+  const [pendingImport, setPendingImport] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [statuses, setStatuses] = useState({});
+  const [reasons, setReasons] = useState({});
+  const [rejectingId, setRejectingId] = useState(null);
+  const [rejectDrafts, setRejectDrafts] = useState({});
+  const [rejectErrors, setRejectErrors] = useState({});
+  const [saveError, setSaveError] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [savingIds, setSavingIds] = useState({});
+  const [publishing, setPublishing] = useState(false);
+  const [publishFeedback, setPublishFeedback] = useState(null);
+  const publishInFlight = useRef(false);
+  const latestLoad = useRef(0);
 
   const loadChanges = useCallback(() => {
-    const loadVersion = ++latestLoad.current
+    const loadVersion = ++latestLoad.current;
 
     return fetch(CHANGES_URL)
       .then((response) => {
-        if (!response.ok) throw new Error('Request failed')
-        return response.json()
+        if (!response.ok) throw new Error('Request failed');
+        return response.json();
       })
       .then((data) => {
-        if (loadVersion !== latestLoad.current) return
+        if (loadVersion !== latestLoad.current) return;
 
-        const list = Array.isArray(data) ? data : data?.changes || []
-        const { agencyId, agencyName, uploadedAt, fareSnapshotComplete, scheduleImportId } = data || {}
+        const list = Array.isArray(data) ? data : data?.changes || [];
+        const {
+          agencyId,
+          agencyName,
+          uploadedAt,
+          fareSnapshotComplete,
+          scheduleImportId,
+        } = data || {};
         const nextStatuses = Object.fromEntries(
-          list.map((change) => [change.fare_id, change.status || 'waiting'])
-        )
+          list.map((change) => [change.fare_id, change.status || 'waiting']),
+        );
         const nextReasons = Object.fromEntries(
           list
             .filter((change) => change.status === 'rejected' && change.reason)
-            .map((change) => [change.fare_id, change.reason])
-        )
+            .map((change) => [change.fare_id, change.reason]),
+        );
 
-        setChanges(list)
-        setPendingImport({ agencyId, agencyName, uploadedAt, fareSnapshotComplete, scheduleImportId })
-        setStatuses(nextStatuses)
-        setReasons(nextReasons)
-        setRejectingId(null)
-        setRejectErrors({})
-        setError('')
+        setChanges(list);
+        setPendingImport({
+          agencyId,
+          agencyName,
+          uploadedAt,
+          fareSnapshotComplete,
+          scheduleImportId,
+        });
+        setStatuses(nextStatuses);
+        setReasons(nextReasons);
+        setRejectingId(null);
+        setRejectErrors({});
+        setError('');
       })
       .catch(() => {
         if (loadVersion === latestLoad.current) {
-          setError('Could not load fare changes. Try again.')
+          setError('Could not load fare changes. Try again.');
         }
       })
       .finally(() => {
-        if (loadVersion === latestLoad.current) setLoading(false)
-      })
-  }, [])
+        if (loadVersion === latestLoad.current) setLoading(false);
+      });
+  }, []);
 
   useEffect(() => {
-    loadChanges()
-  }, [loadChanges])
+    loadChanges();
+  }, [loadChanges]);
 
   function openRejectForm(fareId) {
-    if (savingIds[fareId] || publishInFlight.current) return
-    setSaveError('')
-    setConfirmation('')
-    setRejectErrors((current) => ({ ...current, [fareId]: '' }))
+    if (savingIds[fareId] || publishInFlight.current) return;
+    setSaveError('');
+    setConfirmation('');
+    setRejectErrors((current) => ({ ...current, [fareId]: '' }));
     setRejectDrafts((current) => ({
       ...current,
       [fareId]: current[fareId] ?? reasons[fareId] ?? '',
-    }))
-    setRejectingId(fareId)
+    }));
+    setRejectingId(fareId);
   }
 
   function cancelRejectForm(fareId) {
-    setRejectErrors((current) => ({ ...current, [fareId]: '' }))
-    setRejectingId((current) => (current === fareId ? null : current))
+    setRejectErrors((current) => ({ ...current, [fareId]: '' }));
+    setRejectingId((current) => (current === fareId ? null : current));
   }
 
   async function submitRejection(fareId) {
-    if (savingIds[fareId] || publishInFlight.current) return
+    if (savingIds[fareId] || publishInFlight.current) return;
 
-    const draft = rejectDrafts[fareId] ?? ''
-    const check = validateRejectReason(draft)
+    const draft = rejectDrafts[fareId] ?? '';
+    const check = validateRejectReason(draft);
     if (!check.valid) {
-      setRejectErrors((current) => ({ ...current, [fareId]: check.message }))
-      return
+      setRejectErrors((current) => ({ ...current, [fareId]: check.message }));
+      return;
     }
 
-    const trimmedReason = draft.trim()
-    const oldStatus = statuses[fareId]
-    const oldReason = reasons[fareId]
+    const trimmedReason = draft.trim();
+    const oldStatus = statuses[fareId];
+    const oldReason = reasons[fareId];
 
-    setSaveError('')
-    setConfirmation('')
-    setRejectErrors((current) => ({ ...current, [fareId]: '' }))
-    setSavingIds((current) => ({ ...current, [fareId]: true }))
-    setStatuses((current) => ({ ...current, [fareId]: 'rejected' }))
-    setReasons((current) => ({ ...current, [fareId]: trimmedReason }))
+    setSaveError('');
+    setConfirmation('');
+    setRejectErrors((current) => ({ ...current, [fareId]: '' }));
+    setSavingIds((current) => ({ ...current, [fareId]: true }));
+    setStatuses((current) => ({ ...current, [fareId]: 'rejected' }));
+    setReasons((current) => ({ ...current, [fareId]: trimmedReason }));
 
     try {
-      const saved = await saveStatus(fareId, 'rejected', trimmedReason)
+      const saved = await saveStatus(fareId, 'rejected', trimmedReason);
       setReasons((current) => ({
         ...current,
         [fareId]: saved?.reason ?? trimmedReason,
-      }))
-      setRejectingId((current) => (current === fareId ? null : current))
-      const msg = formatRejectResultMessage(true)
-      setConfirmation(msg.text)
+      }));
+      setRejectingId((current) => (current === fareId ? null : current));
+      const msg = formatRejectResultMessage(true);
+      setConfirmation(msg.text);
     } catch (err) {
-      setStatuses((current) => ({ ...current, [fareId]: oldStatus }))
+      setStatuses((current) => ({ ...current, [fareId]: oldStatus }));
       setReasons((current) => {
-        const next = { ...current }
-        if (oldReason) next[fareId] = oldReason
-        else delete next[fareId]
-        return next
-      })
+        const next = { ...current };
+        if (oldReason) next[fareId] = oldReason;
+        else delete next[fareId];
+        return next;
+      });
       if (err?.code === 'REJECTION_REASON_REQUIRED') {
         setRejectErrors((current) => ({
           ...current,
           [fareId]: err.message || MISSING_REJECT_REASON_MESSAGE,
-        }))
+        }));
       } else {
-        const msg = formatRejectResultMessage(false)
-        setSaveError(msg.text)
+        const msg = formatRejectResultMessage(false);
+        setSaveError(msg.text);
       }
     } finally {
-      setSavingIds((current) => ({ ...current, [fareId]: false }))
+      setSavingIds((current) => ({ ...current, [fareId]: false }));
     }
   }
 
   // Approve or undo a fare.
   async function changeStatus(fareId, newStatus) {
-    if (savingIds[fareId] || publishInFlight.current) return
+    if (savingIds[fareId] || publishInFlight.current) return;
 
-    const oldStatus = statuses[fareId]
-    const oldReason = reasons[fareId]
+    const oldStatus = statuses[fareId];
+    const oldReason = reasons[fareId];
 
-    setSaveError('')
-    setConfirmation('')
-    setRejectErrors((current) => ({ ...current, [fareId]: '' }))
+    setSaveError('');
+    setConfirmation('');
+    setRejectErrors((current) => ({ ...current, [fareId]: '' }));
     setSavingIds((current) => ({
       ...current,
       [fareId]: true,
-    }))
-    setStatuses((current) => ({ ...current, [fareId]: newStatus }))
+    }));
+    setStatuses((current) => ({ ...current, [fareId]: newStatus }));
     if (newStatus === 'waiting') {
       setReasons((current) => {
-        const next = { ...current }
-        delete next[fareId]
-        return next
-      })
+        const next = { ...current };
+        delete next[fareId];
+        return next;
+      });
     }
 
     try {
-      await saveStatus(fareId, newStatus)
+      await saveStatus(fareId, newStatus);
 
       if (newStatus === 'approved') {
-        setConfirmation('Fare approved')
+        setConfirmation('Fare approved');
       } else {
-        setConfirmation('Approval undone')
+        setConfirmation('Approval undone');
       }
     } catch {
-      setStatuses((current) => ({ ...current, [fareId]: oldStatus }))
+      setStatuses((current) => ({ ...current, [fareId]: oldStatus }));
       if (oldReason) {
-        setReasons((current) => ({ ...current, [fareId]: oldReason }))
+        setReasons((current) => ({ ...current, [fareId]: oldReason }));
       }
-      setSaveError('Could not save the change. Try again.')
+      setSaveError('Could not save the change. Try again.');
     } finally {
       setSavingIds((current) => ({
         ...current,
         [fareId]: false,
-      }))
+      }));
     }
   }
 
   const approvedCount = changes.filter(
-    (change) => statuses[change.fare_id] === 'approved'
-  ).length
+    (change) => statuses[change.fare_id] === 'approved',
+  ).length;
   const rejectedCount = changes.filter(
-    (change) => statuses[change.fare_id] === 'rejected'
-  ).length
-  const resolvedCount = approvedCount + rejectedCount
-  const allResolved = changes.length > 0 && resolvedCount === changes.length
-  const savingStatus = Object.values(savingIds).some(Boolean)
-  const agencyName = displayName(pendingImport?.agencyName)
-  const noFareData = pendingImport?.agencyId != null && pendingImport.fareSnapshotComplete === false
-  const hasChanges = !loading && !error && !noFareData && changes.length > 0
-  const scheduleImportId = pendingImport?.scheduleImportId
-  const canPublishSchedule = !loading && !error && noFareData && typeof scheduleImportId === 'string' && scheduleImportId.length > 0
+    (change) => statuses[change.fare_id] === 'rejected',
+  ).length;
+  const resolvedCount = approvedCount + rejectedCount;
+  const allResolved = changes.length > 0 && resolvedCount === changes.length;
+  const savingStatus = Object.values(savingIds).some(Boolean);
+  const agencyName = displayName(pendingImport?.agencyName);
+  const noFareData =
+    pendingImport?.agencyId != null &&
+    pendingImport.fareSnapshotComplete === false;
+  const hasChanges = !loading && !error && !noFareData && changes.length > 0;
+  const scheduleImportId = pendingImport?.scheduleImportId;
+  const canPublishSchedule =
+    !loading &&
+    !error &&
+    noFareData &&
+    typeof scheduleImportId === 'string' &&
+    scheduleImportId.length > 0;
 
   async function handlePublish() {
-    if (publishInFlight.current || savingStatus || (!hasChanges && !canPublishSchedule)) return
+    if (
+      publishInFlight.current ||
+      savingStatus ||
+      (!hasChanges && !canPublishSchedule)
+    )
+      return;
 
-    setConfirmation('')
+    setConfirmation('');
     if (!canPublishSchedule && !allResolved) {
-      setPublishFeedback({ outcome: 'no-approved' })
-      return
+      setPublishFeedback({ outcome: 'no-approved' });
+      return;
     }
 
-    publishInFlight.current = true
-    setPublishing(true)
-    setPublishFeedback(null)
+    publishInFlight.current = true;
+    setPublishing(true);
+    setPublishFeedback(null);
 
     try {
       const response = canPublishSchedule
@@ -278,44 +305,47 @@ export default function ReviewUpdates({ onBackToImport }) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ importId: scheduleImportId }),
           })
-        : await fetch(`${CHANGES_URL}/publish`, { method: 'POST' })
-      const data = await response.json().catch(() => null)
+        : await fetch(`${CHANGES_URL}/publish`, { method: 'POST' });
+      const data = await response.json().catch(() => null);
 
       if (canPublishSchedule) {
         if (response.status === 404 || response.status === 409) {
-          setPublishFeedback({ outcome: 'schedule-unavailable' })
-          await loadChanges()
+          setPublishFeedback({ outcome: 'schedule-unavailable' });
+          await loadChanges();
         } else if (response.ok && data?.status === 'published') {
-          setPublishFeedback({ outcome: 'schedule-published' })
+          setPublishFeedback({ outcome: 'schedule-published' });
           // Tell Import Data to reload its last-updated dates (#258).
-          window.dispatchEvent(new Event('fairfare:fares-published'))
-          await loadChanges()
+          window.dispatchEvent(new Event('fairfare:fares-published'));
+          await loadChanges();
         } else {
-          setPublishFeedback({ outcome: 'schedule-failed' })
+          setPublishFeedback({ outcome: 'schedule-failed' });
         }
-        return
+        return;
       }
 
       if (!response.ok) {
         setPublishFeedback({
-          outcome: data?.code === 'NO_APPROVED_CHANGES' ? 'no-approved' : 'failed',
-        })
-        return
+          outcome:
+            data?.code === 'NO_APPROVED_CHANGES' ? 'no-approved' : 'failed',
+        });
+        return;
       }
 
       setPublishFeedback({
         outcome: 'published',
         count: data?.published_count ?? 0,
         rejectedCount,
-      })
+      });
       // Tell Import Data to reload its last-updated dates (#258).
-      window.dispatchEvent(new Event('fairfare:fares-published'))
-      await loadChanges()
+      window.dispatchEvent(new Event('fairfare:fares-published'));
+      await loadChanges();
     } catch {
-      setPublishFeedback({ outcome: canPublishSchedule ? 'schedule-failed' : 'failed' })
+      setPublishFeedback({
+        outcome: canPublishSchedule ? 'schedule-failed' : 'failed',
+      });
     } finally {
-      publishInFlight.current = false
-      setPublishing(false)
+      publishInFlight.current = false;
+      setPublishing(false);
     }
   }
 
@@ -325,20 +355,14 @@ export default function ReviewUpdates({ onBackToImport }) {
 
       {/* Task #29: Confirmation message */}
       {confirmation && (
-        <p
-          role="status"
-          aria-live="polite"
-          className="message success"
-        >
+        <p role="status" aria-live="polite" className="message success">
           {confirmation}
         </p>
       )}
 
       {loading && <p>Loading fare changes…</p>}
 
-      {error && (
-        <p className="message error">✖ {error}</p>
-      )}
+      {error && <p className="message error">✖ {error}</p>}
 
       {!loading && !error && noFareData && <NoFareDataNotice />}
 
@@ -353,7 +377,8 @@ export default function ReviewUpdates({ onBackToImport }) {
       {hasChanges && (
         <>
           <p className="summary">
-            {approvedCount} approved, {rejectedCount} rejected of {changes.length} changes
+            {approvedCount} approved, {rejectedCount} rejected of{' '}
+            {changes.length} changes
           </p>
 
           <div className="fare-table">
@@ -372,24 +397,22 @@ export default function ReviewUpdates({ onBackToImport }) {
 
               <tbody>
                 {changes.map((change) => {
-                  const currentStatus = statuses[change.fare_id] || 'waiting'
-                  const approved = currentStatus === 'approved'
-                  const rejected = currentStatus === 'rejected'
-                  const reasonText = reasons[change.fare_id] || ''
-                  const isRejecting = rejectingId === change.fare_id
-                  const saving = !!savingIds[change.fare_id]
+                  const currentStatus = statuses[change.fare_id] || 'waiting';
+                  const approved = currentStatus === 'approved';
+                  const rejected = currentStatus === 'rejected';
+                  const reasonText = reasons[change.fare_id] || '';
+                  const isRejecting = rejectingId === change.fare_id;
+                  const saving = !!savingIds[change.fare_id];
 
                   return (
-                    <tr
-                      key={`${change.agency_id}-${change.fare_id}`}
-                    >
+                    <tr key={`${change.agency_id}-${change.fare_id}`}>
                       <td className="fare-id">{change.fare_id}</td>
-                      <td>{displayName(change.rider_category_name) || 'Adult'}</td>
+                      <td>
+                        {displayName(change.rider_category_name) || 'Adult'}
+                      </td>
                       <td>{agencyName || '—'}</td>
 
-                      <td>
-                        {formatPrice(change.old_price)}
-                      </td>
+                      <td>{formatPrice(change.old_price)}</td>
 
                       <td className="new-price">
                         {formatPrice(change.new_price)}
@@ -412,7 +435,9 @@ export default function ReviewUpdates({ onBackToImport }) {
                               : 'Waiting for review'}
                         </div>
                         {rejected && reasonText && (
-                          <div className="reject-reason">Reason: {reasonText}</div>
+                          <div className="reject-reason">
+                            Reason: {reasonText}
+                          </div>
                         )}
                       </td>
 
@@ -422,10 +447,7 @@ export default function ReviewUpdates({ onBackToImport }) {
                             type="button"
                             disabled={saving || publishing}
                             onClick={() =>
-                              changeStatus(
-                                change.fare_id,
-                                'waiting'
-                              )
+                              changeStatus(change.fare_id, 'waiting')
                             }
                           >
                             {saving ? 'Saving...' : 'Undo'}
@@ -436,10 +458,7 @@ export default function ReviewUpdates({ onBackToImport }) {
                               type="button"
                               disabled={saving || publishing}
                               onClick={() =>
-                                changeStatus(
-                                  change.fare_id,
-                                  'approved'
-                                )
+                                changeStatus(change.fare_id, 'approved')
                               }
                             >
                               {saving ? 'Saving...' : 'Approve'}
@@ -464,10 +483,16 @@ export default function ReviewUpdates({ onBackToImport }) {
                               type="text"
                               value={rejectDrafts[change.fare_id] ?? ''}
                               onChange={(e) => {
-                                const val = e.target.value
-                                setRejectDrafts((current) => ({ ...current, [change.fare_id]: val }))
+                                const val = e.target.value;
+                                setRejectDrafts((current) => ({
+                                  ...current,
+                                  [change.fare_id]: val,
+                                }));
                                 if (rejectErrors[change.fare_id]) {
-                                  setRejectErrors((current) => ({ ...current, [change.fare_id]: '' }))
+                                  setRejectErrors((current) => ({
+                                    ...current,
+                                    [change.fare_id]: '',
+                                  }));
                                 }
                               }}
                               disabled={saving || publishing}
@@ -497,7 +522,7 @@ export default function ReviewUpdates({ onBackToImport }) {
                         )}
                       </td>
                     </tr>
-                  )
+                  );
                 })}
               </tbody>
             </table>
@@ -510,8 +535,8 @@ export default function ReviewUpdates({ onBackToImport }) {
           )}
 
           <p className="note">
-            Riders keep seeing the old fares until the changes
-            are published. Rejected fares keep their existing prices.
+            Riders keep seeing the old fares until the changes are published.
+            Rejected fares keep their existing prices.
           </p>
         </>
       )}
@@ -530,12 +555,16 @@ export default function ReviewUpdates({ onBackToImport }) {
               disabled={publishing || savingStatus}
               onClick={handlePublish}
             >
-              {publishing ? 'Publishing…' : canPublishSchedule ? 'Publish schedule data' : 'Publish approved changes'}
+              {publishing
+                ? 'Publishing…'
+                : canPublishSchedule
+                  ? 'Publish schedule data'
+                  : 'Publish approved changes'}
             </button>
           )}
         </div>
       )}
       {publishFeedback && <PublishFeedback {...publishFeedback} />}
     </div>
-  )
+  );
 }

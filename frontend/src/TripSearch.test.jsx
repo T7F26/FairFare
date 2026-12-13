@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  cleanup,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
@@ -14,12 +21,26 @@ beforeEach(() => {
     if (url.includes('geocoding/v5/mapbox.places')) {
       if (url.includes('Union') || url.includes('Start')) {
         return Response.json({
-          features: [{ id: '1', place_name: 'Union Station', center: [-79.38, 43.65], relevance: 1 }],
+          features: [
+            {
+              id: '1',
+              place_name: 'Union Station',
+              center: [-79.38, 43.65],
+              relevance: 1,
+            },
+          ],
         });
       }
       if (url.includes('End')) {
         return Response.json({
-          features: [{ id: '2', place_name: 'End Point', center: [-79.5, 43.7], relevance: 1 }],
+          features: [
+            {
+              id: '2',
+              place_name: 'End Point',
+              center: [-79.5, 43.7],
+              relevance: 1,
+            },
+          ],
         });
       }
       return Response.json({ features: [] });
@@ -74,10 +95,12 @@ describe('TripSearch departure time (#217)', () => {
   afterEach(() => vi.useRealTimers());
 
   const departureInput = () => screen.getByLabelText('Departure Time');
-  const searchButton = () => screen.getByRole('button', { name: 'Search', exact: true });
-  const searchBodies = () => fetchMock.mock.calls
-    .filter(([url]) => url.includes('/api/search/routes'))
-    .map(([, options]) => JSON.parse(options.body));
+  const searchButton = () =>
+    screen.getByRole('button', { name: 'Search', exact: true });
+  const searchBodies = () =>
+    fetchMock.mock.calls
+      .filter(([url]) => url.includes('/api/search/routes'))
+      .map(([, options]) => JSON.parse(options.body));
 
   function chooseTime(value) {
     fireEvent.change(departureInput(), { target: { value } });
@@ -131,12 +154,16 @@ describe('TripSearch departure time (#217)', () => {
     chooseTime('10:14');
     await user.click(searchButton());
 
-    expect(screen.getByText('Choose a time from now on', { exact: true })).toBeInTheDocument();
+    expect(
+      screen.getByText('Choose a time from now on', { exact: true }),
+    ).toBeInTheDocument();
     expect(departureInput()).toHaveAttribute('aria-invalid', 'true');
     expect(searchBodies()).toEqual([]);
 
     chooseTime('10:10');
-    expect(screen.getByRole('alert')).toHaveTextContent('Choose a time from now on');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Choose a time from now on',
+    );
 
     chooseTime('10:16');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -153,7 +180,9 @@ describe('TripSearch departure time (#217)', () => {
 
     chooseTime('10:14');
     await user.click(searchButton());
-    expect(screen.getByRole('alert')).toHaveTextContent('Choose a time from now on');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Choose a time from now on',
+    );
 
     chooseTime('');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -194,7 +223,9 @@ describe('TripSearch', () => {
 
     // Verify the missing start error
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(/Enter a starting point/i);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /Enter a starting point/i,
+      );
     });
   });
 
@@ -216,7 +247,7 @@ describe('TripSearch', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(
-        /Start and destination can't be the same/i
+        /Start and destination can't be the same/i,
       );
     });
   });
@@ -225,10 +256,31 @@ describe('TripSearch', () => {
     // Override the route search mock specifically for this test to return a 404
     fetchMock.mockImplementation(async (url) => {
       if (url.includes('geocoding/v5/mapbox.places')) {
-        if (url.includes('Start')) return Response.json({ features: [{ id: '1', place_name: 'Start Point', center: [-79.38, 43.65], relevance: 1 }] });
-        if (url.includes('End')) return Response.json({ features: [{ id: '2', place_name: 'End Point', center: [-79.5, 43.7], relevance: 1 }] });
+        if (url.includes('Start'))
+          return Response.json({
+            features: [
+              {
+                id: '1',
+                place_name: 'Start Point',
+                center: [-79.38, 43.65],
+                relevance: 1,
+              },
+            ],
+          });
+        if (url.includes('End'))
+          return Response.json({
+            features: [
+              {
+                id: '2',
+                place_name: 'End Point',
+                center: [-79.5, 43.7],
+                relevance: 1,
+              },
+            ],
+          });
       }
-      if (url.includes('search/searchbox/v1/forward')) return Response.json({ features: [] });
+      if (url.includes('search/searchbox/v1/forward'))
+        return Response.json({ features: [] });
       if (url.includes('stops/search')) return Response.json([]);
       if (url.includes('/api/rider-categories')) {
         return Response.json([
@@ -241,7 +293,10 @@ describe('TripSearch', () => {
         ]);
       }
       if (url.includes('/api/search/routes')) {
-        return new Response(JSON.stringify({ message: "No routes found for this time." }), { status: 404 });
+        return new Response(
+          JSON.stringify({ message: 'No routes found for this time.' }),
+          { status: 404 },
+        );
       }
       return Response.json({});
     });
@@ -258,7 +313,9 @@ describe('TripSearch', () => {
     await user.click(screen.getByRole('button', { name: /Search/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(/No routes found for this time/i);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /No routes found for this time/i,
+      );
     });
     expect(screen.getByRole('button', { name: /^Search$/i })).toBeEnabled();
   });
@@ -269,15 +326,29 @@ describe('TripSearch', () => {
 
     await user.click(screen.getByRole('button', { name: /Search/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Enter a starting point/i);
-    expect(screen.getByLabelText('From')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByLabelText('To')).toHaveAttribute('aria-invalid', 'false');
-    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining('/api/search/routes'), expect.anything());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Enter a starting point/i,
+    );
+    expect(screen.getByLabelText('From')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(screen.getByLabelText('To')).toHaveAttribute(
+      'aria-invalid',
+      'false',
+    );
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining('/api/search/routes'),
+      expect.anything(),
+    );
 
     await user.type(screen.getByLabelText('From'), 'Union');
     await user.click(await screen.findByText(/Union Station/i));
 
-    expect(screen.getByLabelText('From')).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.getByLabelText('From')).toHaveAttribute(
+      'aria-invalid',
+      'false',
+    );
   });
 
   it('highlights the empty To field when only a starting point is chosen', async () => {
@@ -288,9 +359,14 @@ describe('TripSearch', () => {
     await user.click(await screen.findByText(/Union Station/i));
     await user.click(screen.getByRole('button', { name: /Search/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Enter a destination/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Enter a destination/i,
+    );
     expect(screen.getByLabelText('To')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByLabelText('From')).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.getByLabelText('From')).toHaveAttribute(
+      'aria-invalid',
+      'false',
+    );
   });
 
   it('removes routes from an earlier search when a new search finds none', async () => {
@@ -298,15 +374,48 @@ describe('TripSearch', () => {
     const defaultMock = fetchMock.getMockImplementation();
     fetchMock.mockImplementation(async (url, options) => {
       if (url.includes('geocoding/v5/mapbox.places')) {
-        if (url.includes('Start')) return Response.json({ features: [{ id: '1', place_name: 'Start Point', center: [-79.38, 43.65], relevance: 1 }] });
-        if (url.includes('End')) return Response.json({ features: [{ id: '2', place_name: 'End Point', center: [-79.5, 43.7], relevance: 1 }] });
+        if (url.includes('Start'))
+          return Response.json({
+            features: [
+              {
+                id: '1',
+                place_name: 'Start Point',
+                center: [-79.38, 43.65],
+                relevance: 1,
+              },
+            ],
+          });
+        if (url.includes('End'))
+          return Response.json({
+            features: [
+              {
+                id: '2',
+                place_name: 'End Point',
+                center: [-79.5, 43.7],
+                relevance: 1,
+              },
+            ],
+          });
       }
       if (url.includes('/api/search/routes')) {
         routeCalls += 1;
         if (routeCalls === 1) {
-          return Response.json({ routes: [{ route_1: '109', start_stop_name: 'Start Stop', end_stop_name: 'End Stop', depart_1: '08:05:00', arrive_1: '08:30:00' }] });
+          return Response.json({
+            routes: [
+              {
+                route_1: '109',
+                start_stop_name: 'Start Stop',
+                end_stop_name: 'End Stop',
+                depart_1: '08:05:00',
+                arrive_1: '08:30:00',
+              },
+            ],
+          });
         }
-        return new Response(JSON.stringify({ message: 'No routes found for this time.' }), { status: 404 });
+        return new Response(
+          JSON.stringify({ message: 'No routes found for this time.' }),
+          { status: 404 },
+        );
       }
       return defaultMock(url, options);
     });
@@ -323,7 +432,9 @@ describe('TripSearch', () => {
     expect(await screen.findByText('Available Routes')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^Search$/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/No routes found for this time/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /No routes found for this time/i,
+    );
     expect(screen.queryByText('Available Routes')).not.toBeInTheDocument();
   });
 
@@ -349,7 +460,8 @@ describe('TripSearch', () => {
               end_stop_name: 'End Point',
               depart_1: '08:05:00',
               arrive_1: '08:30:00',
-              total_fare: JSON.parse(options.body).category_id === 115 ? 2.25 : 3.3,
+              total_fare:
+                JSON.parse(options.body).category_id === 115 ? 2.25 : 3.3,
             },
           ],
         });
@@ -363,9 +475,7 @@ describe('TripSearch', () => {
     await screen.findByRole('option', { name: 'Senior' });
     const categorySelect = screen.getByLabelText(/Rider category/i);
     expect(categorySelect).toHaveValue('101');
-    expect(
-      Array.from(categorySelect.options).map((opt) => opt.text)
-    ).toEqual([
+    expect(Array.from(categorySelect.options).map((opt) => opt.text)).toEqual([
       'Adult',
       'Youth',
       'Student',
@@ -379,23 +489,34 @@ describe('TripSearch', () => {
     await user.type(screen.getByLabelText('To'), 'End');
     await user.click(await screen.findByText(/End Point/i));
 
-    const searchButton = screen.getByRole('button', { name: 'Search', exact: true });
+    const searchButton = screen.getByRole('button', {
+      name: 'Search',
+      exact: true,
+    });
     await user.click(searchButton);
-    expect(await screen.findByLabelText('Total fare')).toHaveTextContent('$3.30');
+    expect(await screen.findByLabelText('Total fare')).toHaveTextContent(
+      '$3.30',
+    );
 
     await user.selectOptions(categorySelect, '115');
     await user.click(searchButton);
-    expect(await screen.findByLabelText('Total fare')).toHaveTextContent('$2.25');
-    expect(fetchMock.mock.calls
-      .filter(([url]) => url.includes('/api/search/routes'))
-      .map(([, options]) => JSON.parse(options.body).category_id)).toEqual([101, 115]);
+    expect(await screen.findByLabelText('Total fare')).toHaveTextContent(
+      '$2.25',
+    );
+    expect(
+      fetchMock.mock.calls
+        .filter(([url]) => url.includes('/api/search/routes'))
+        .map(([, options]) => JSON.parse(options.body).category_id),
+    ).toEqual([101, 115]);
   });
 
   it('omits category_id when categories cannot be loaded and lets the server apply the Adult fare', async () => {
     const defaultMock = fetchMock.getMockImplementation();
-    fetchMock.mockImplementation((url, options) => url.includes('/api/rider-categories')
-      ? Promise.resolve(Response.json({}, { status: 503 }))
-      : defaultMock(url, options));
+    fetchMock.mockImplementation((url, options) =>
+      url.includes('/api/rider-categories')
+        ? Promise.resolve(Response.json({}, { status: 503 }))
+        : defaultMock(url, options),
+    );
     const user = userEvent.setup();
     render(<TripSearch />);
 
@@ -406,8 +527,12 @@ describe('TripSearch', () => {
     expect(screen.getByLabelText('Rider category')).toHaveDisplayValue('Adult');
     expect(screen.getAllByRole('option')).toHaveLength(1);
 
-    await user.click(screen.getByRole('button', { name: 'Search', exact: true }));
-    const searchCall = fetchMock.mock.calls.find(([url]) => url.includes('/api/search/routes'));
+    await user.click(
+      screen.getByRole('button', { name: 'Search', exact: true }),
+    );
+    const searchCall = fetchMock.mock.calls.find(([url]) =>
+      url.includes('/api/search/routes'),
+    );
     expect(JSON.parse(searchCall[1].body)).not.toHaveProperty('category_id');
   });
 
@@ -415,13 +540,21 @@ describe('TripSearch', () => {
     const defaultMock = fetchMock.getMockImplementation();
     fetchMock.mockImplementation((url, options) => {
       if (url.includes('/api/search/routes')) {
-        return Promise.resolve(Response.json({
-          routes: [{
-            agency_1: 'ttc', route_1: '1',
-            start_stop_name: 'Union Station', end_stop_name: 'End Point',
-            depart_1: '10:15:00', arrive_1: '10:45:00', total_fare: 2.25,
-          }],
-        }));
+        return Promise.resolve(
+          Response.json({
+            routes: [
+              {
+                agency_1: 'ttc',
+                route_1: '1',
+                start_stop_name: 'Union Station',
+                end_stop_name: 'End Point',
+                depart_1: '10:15:00',
+                arrive_1: '10:45:00',
+                total_fare: 2.25,
+              },
+            ],
+          }),
+        );
       }
       return defaultMock(url, options);
     });
@@ -429,8 +562,8 @@ describe('TripSearch', () => {
     const unrelatedKey = 'unrelated-setting-issue52';
     localStorage.setItem(unrelatedKey, 'local');
     sessionStorage.setItem(unrelatedKey, 'session');
-    const storageWrites = ['setItem', 'removeItem', 'clear'].map(
-      (method) => vi.spyOn(Storage.prototype, method)
+    const storageWrites = ['setItem', 'removeItem', 'clear'].map((method) =>
+      vi.spyOn(Storage.prototype, method),
     );
     const cookieWrite = vi.spyOn(document, 'cookie', 'set');
 
@@ -443,19 +576,39 @@ describe('TripSearch', () => {
       await user.click(await screen.findByText('Union Station'));
       await user.type(screen.getByLabelText('To'), 'End');
       await user.click(await screen.findByText('End Point'));
-      await user.selectOptions(screen.getByLabelText('Rider category'), screen.getByRole('option', { name: 'Senior' }));
-      fireEvent.change(screen.getByLabelText('Departure Time'), { target: { value: '10:15' } });
-      await user.click(screen.getByRole('button', { name: 'Search', exact: true }));
+      await user.selectOptions(
+        screen.getByLabelText('Rider category'),
+        screen.getByRole('option', { name: 'Senior' }),
+      );
+      fireEvent.change(screen.getByLabelText('Departure Time'), {
+        target: { value: '10:15' },
+      });
+      await user.click(
+        screen.getByRole('button', { name: 'Search', exact: true }),
+      );
 
-      expect(await screen.findByRole('heading', { name: 'Available Routes' })).toBeInTheDocument();
-      const searchCalls = () => fetchMock.mock.calls.filter(([url]) => url.includes('/api/search/routes'));
+      expect(
+        await screen.findByRole('heading', { name: 'Available Routes' }),
+      ).toBeInTheDocument();
+      const searchCalls = () =>
+        fetchMock.mock.calls.filter(([url]) =>
+          url.includes('/api/search/routes'),
+        );
       expect(searchCalls()).toHaveLength(1);
       expect(JSON.parse(searchCalls()[0][1].body)).toMatchObject({
-        start_lat: 43.65, start_lon: -79.38, end_lat: 43.7, end_lon: -79.5,
-        category_id: 5, departure_time: '10:15:00',
+        start_lat: 43.65,
+        start_lon: -79.38,
+        end_lat: 43.7,
+        end_lon: -79.5,
+        category_id: 5,
+        departure_time: '10:15:00',
       });
-      await user.click(screen.getByRole('button', { name: 'See fare breakdown' }));
-      expect(screen.getByRole('heading', { name: 'Fare breakdown - 1' })).toBeInTheDocument();
+      await user.click(
+        screen.getByRole('button', { name: 'See fare breakdown' }),
+      );
+      expect(
+        screen.getByRole('heading', { name: 'Fare breakdown - 1' }),
+      ).toBeInTheDocument();
 
       unmount();
       render(<TripSearch isGuest />);
@@ -463,13 +616,22 @@ describe('TripSearch', () => {
       expect(screen.getByLabelText('To')).toHaveValue('');
       expect(screen.getByRole('option', { name: 'Adult' }).selected).toBe(true);
       expect(screen.getByLabelText('Departure Time')).toHaveValue('');
-      expect(screen.queryByRole('heading', { name: 'Available Routes' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('heading', { name: /Fare breakdown/ })).not.toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Search', exact: true }));
-      expect(await screen.findByRole('alert')).toHaveTextContent('Enter a starting point');
+      expect(
+        screen.queryByRole('heading', { name: 'Available Routes' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: /Fare breakdown/ }),
+      ).not.toBeInTheDocument();
+      await user.click(
+        screen.getByRole('button', { name: 'Search', exact: true }),
+      );
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Enter a starting point',
+      );
       expect(searchCalls()).toHaveLength(1);
 
-      for (const write of [...storageWrites, cookieWrite]) expect(write).not.toHaveBeenCalled();
+      for (const write of [...storageWrites, cookieWrite])
+        expect(write).not.toHaveBeenCalled();
       expect(localStorage.getItem(unrelatedKey)).toBe('local');
       expect(sessionStorage.getItem(unrelatedKey)).toBe('session');
     } finally {
@@ -491,12 +653,17 @@ describe('TripSearch Use my location button (#221 and #222)', () => {
       ...window.navigator,
       geolocation: { getCurrentPosition },
     });
-    return { getCurrentPosition, deliver: (position) => resolvePosition(position) };
+    return {
+      getCurrentPosition,
+      deliver: (position) => resolvePosition(position),
+    };
   }
 
   function holdReverseGeocoding() {
     let sendResponse;
-    const response = new Promise((resolve) => { sendResponse = resolve; });
+    const response = new Promise((resolve) => {
+      sendResponse = resolve;
+    });
     const reverseGeocode = vi.fn(() => response);
     const defaultFetch = fetchMock.getMockImplementation();
     vi.stubEnv('VITE_MAPBOX_TOKEN', 'mock-token');
@@ -510,9 +677,12 @@ describe('TripSearch Use my location button (#221 and #222)', () => {
   }
 
   const browserPosition = { coords: { latitude: 43.651, longitude: -79.382 } };
-  const reverseAddress = () => Response.json({
-    features: [{ place_name: 'Resolved Toronto address', center: [-79.39, 43.66] }],
-  });
+  const reverseAddress = () =>
+    Response.json({
+      features: [
+        { place_name: 'Resolved Toronto address', center: [-79.39, 43.66] },
+      ],
+    });
 
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -531,11 +701,15 @@ describe('TripSearch Use my location button (#221 and #222)', () => {
     await user.click(button);
 
     expect(browser.getCurrentPosition).toHaveBeenCalledTimes(1);
-    const waitingButton = screen.getByRole('button', { name: 'Finding your location...' });
+    const waitingButton = screen.getByRole('button', {
+      name: 'Finding your location...',
+    });
     expect(waitingButton).toBeDisabled();
 
     let completion;
-    await act(async () => { completion = browser.deliver(browserPosition); });
+    await act(async () => {
+      completion = browser.deliver(browserPosition);
+    });
     expect(reverseGeocode).toHaveBeenCalledTimes(1);
     expect(waitingButton).toHaveTextContent('Finding your location...');
     expect(waitingButton).toBeDisabled();
@@ -546,13 +720,24 @@ describe('TripSearch Use my location button (#221 and #222)', () => {
       await completion;
     });
 
-    expect(screen.getByLabelText('From')).toHaveValue('Resolved Toronto address');
+    expect(screen.getByLabelText('From')).toHaveValue(
+      'Resolved Toronto address',
+    );
     expect(screen.getByLabelText('To')).toHaveValue('End Point');
-    expect(screen.getByRole('button', { name: 'Use my location' })).toBeEnabled();
-    await user.click(screen.getByRole('button', { name: 'Search', exact: true }));
-    const [, request] = fetchMock.mock.calls.find(([url]) => url.includes('/api/search/routes'));
+    expect(
+      screen.getByRole('button', { name: 'Use my location' }),
+    ).toBeEnabled();
+    await user.click(
+      screen.getByRole('button', { name: 'Search', exact: true }),
+    );
+    const [, request] = fetchMock.mock.calls.find(([url]) =>
+      url.includes('/api/search/routes'),
+    );
     expect(JSON.parse(request.body)).toMatchObject({
-      start_lat: 43.651, start_lon: -79.382, end_lat: 43.7, end_lon: -79.5,
+      start_lat: 43.651,
+      start_lon: -79.382,
+      end_lat: 43.7,
+      end_lon: -79.5,
     });
   });
 
@@ -564,7 +749,9 @@ describe('TripSearch Use my location button (#221 and #222)', () => {
     await user.click(screen.getByRole('button', { name: 'Use my location' }));
 
     let completion;
-    await act(async () => { completion = browser.deliver(browserPosition); });
+    await act(async () => {
+      completion = browser.deliver(browserPosition);
+    });
     const [, { signal }] = reverseGeocode.mock.calls[0];
 
     await user.type(screen.getByLabelText('From'), 'Union');
@@ -577,6 +764,8 @@ describe('TripSearch Use my location button (#221 and #222)', () => {
     });
 
     expect(screen.getByLabelText('From')).toHaveValue('Union Station');
-    expect(screen.getByRole('button', { name: 'Use my location' })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'Use my location' }),
+    ).toBeEnabled();
   });
 });

@@ -3,6 +3,7 @@ import './RouteResults.css';
 import formatTravelTime from './formatTravelTime.js';
 import getRouteAgencies from './routeAgencies.js';
 
+// Formats a total fare as dollars, or "Fare not available".
 function formatFare(totalFare) {
   if (totalFare === null || totalFare === undefined || totalFare === '') {
     return 'Fare not available';
@@ -10,8 +11,12 @@ function formatFare(totalFare) {
   return `$${Number(totalFare).toFixed(2)}`;
 }
 
+// The number of transfers on a route.
 function getTransferCount(route, hasTransfer, hasMiddleRide) {
-  if (typeof route?.transfer_count === 'number' && Number.isFinite(route.transfer_count)) {
+  if (
+    typeof route?.transfer_count === 'number' &&
+    Number.isFinite(route.transfer_count)
+  ) {
     return route.transfer_count;
   }
   if (hasMiddleRide) {
@@ -23,6 +28,7 @@ function getTransferCount(route, hasTransfer, hasMiddleRide) {
   return 0;
 }
 
+// The transfer label shown on a route card: "Direct", "1 transfer" or "N transfers".
 function formatTransferLabel(transferCount) {
   if (transferCount === 0) {
     return 'Direct';
@@ -33,6 +39,7 @@ function formatTransferLabel(transferCount) {
   return `${transferCount} transfers`;
 }
 
+// Route Results screen: the route cards with sorting, the cheapest label and the taxi estimate.
 export default function RouteResults({
   routes = [],
   taxiEstimate = null,
@@ -56,7 +63,7 @@ export default function RouteResults({
   const getSafeTransfers = (r) => {
     const hasSecond = Boolean(r.route_2 || r.agency_2);
     const hasMid = Boolean(
-      r.route_mid || r.agency_mid || r.depart_mid || r.arrive_mid
+      r.route_mid || r.agency_mid || r.depart_mid || r.arrive_mid,
     );
     return getTransferCount(r, hasSecond, hasMid);
   };
@@ -128,11 +135,15 @@ export default function RouteResults({
               const hasTransfer = Boolean(route.route_2 || route.agency_2);
               const hasMiddleRide = Boolean(
                 route.route_mid ||
-                  route.agency_mid ||
-                  route.depart_mid ||
-                  route.arrive_mid
+                route.agency_mid ||
+                route.depart_mid ||
+                route.arrive_mid,
               );
-              const transferCount = getTransferCount(route, hasTransfer, hasMiddleRide);
+              const transferCount = getTransferCount(
+                route,
+                hasTransfer,
+                hasMiddleRide,
+              );
               const transferLabel = formatTransferLabel(transferCount);
               const agencies = getRouteAgencies(route);
 
@@ -150,9 +161,15 @@ export default function RouteResults({
                         )}
                       </div>
                       {agencies.length > 0 && (
-                        <ul className="agency-labels" aria-label="Agencies used">
+                        <ul
+                          className="agency-labels"
+                          aria-label="Agencies used"
+                        >
                           {agencies.map((agency, position) => (
-                            <li className="agency-label" key={`${agency}-${position}`}>
+                            <li
+                              className="agency-label"
+                              key={`${agency}-${position}`}
+                            >
                               {agency}
                             </li>
                           ))}
@@ -196,19 +213,23 @@ export default function RouteResults({
                   {hasMiddleRide && (
                     <div className="middle-ride-details">
                       <p>
-                        <strong>Middle agency:</strong> {route.agency_mid || 'Unknown'}
+                        <strong>Middle agency:</strong>{' '}
+                        {route.agency_mid || 'Unknown'}
                       </p>
 
                       <p>
-                        <strong>Middle route:</strong> {route.route_mid || 'N/A'}
+                        <strong>Middle route:</strong>{' '}
+                        {route.route_mid || 'N/A'}
                       </p>
 
                       <p>
-                        <strong>Middle departure:</strong> {route.depart_mid || 'N/A'}
+                        <strong>Middle departure:</strong>{' '}
+                        {route.depart_mid || 'N/A'}
                       </p>
 
                       <p>
-                        <strong>Middle arrival:</strong> {route.arrive_mid || 'N/A'}
+                        <strong>Middle arrival:</strong>{' '}
+                        {route.arrive_mid || 'N/A'}
                       </p>
                     </div>
                   )}
@@ -216,11 +237,13 @@ export default function RouteResults({
                   {hasTransfer && (
                     <div className="transfer-details">
                       <p>
-                        <strong>Transfer at:</strong> {route.transfer_stop || 'N/A'}
+                        <strong>Transfer at:</strong>{' '}
+                        {route.transfer_stop || 'N/A'}
                       </p>
 
                       <p>
-                        <strong>Second agency:</strong> {route.agency_2 || 'Unknown'}
+                        <strong>Second agency:</strong>{' '}
+                        {route.agency_2 || 'Unknown'}
                       </p>
 
                       <p>
@@ -238,7 +261,10 @@ export default function RouteResults({
                   )}
 
                   {onShowFareBreakdown && (
-                    <button type="button" onClick={() => onShowFareBreakdown(route)}>
+                    <button
+                      type="button"
+                      onClick={() => onShowFareBreakdown(route)}
+                    >
                       See fare breakdown
                     </button>
                   )}

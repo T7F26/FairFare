@@ -1,9 +1,8 @@
-
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import '@testing-library/jest-dom/vitest'
-import SavedRoutes from './SavedRoutes.jsx'
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import '@testing-library/jest-dom/vitest';
+import SavedRoutes from './SavedRoutes.jsx';
 
 // Issue #321: Verify Search again passes the correct saved route.
 
@@ -28,62 +27,56 @@ const savedRoutes = [
     end_lon: '-79.4470',
     added_at: '2026-12-09',
   },
-]
+];
 
-const fetchMock = vi.fn()
+const fetchMock = vi.fn();
 
 beforeEach(() => {
-  fetchMock.mockReset()
-  fetchMock.mockResolvedValue(Response.json(savedRoutes))
-  vi.stubGlobal('fetch', fetchMock)
-})
+  fetchMock.mockReset();
+  fetchMock.mockResolvedValue(Response.json(savedRoutes));
+  vi.stubGlobal('fetch', fetchMock);
+});
 
 afterEach(() => {
-  vi.unstubAllGlobals()
-})
+  vi.unstubAllGlobals();
+});
 
 describe('Search Saved Route Again - Issue #321', () => {
   it('calls onSearchAgain with the selected saved route', async () => {
-    const user = userEvent.setup()
-    const onSearchAgain = vi.fn()
+    const user = userEvent.setup();
+    const onSearchAgain = vi.fn();
 
     render(
-      <SavedRoutes
-        authToken="test-token"
-        onSearchAgain={onSearchAgain}
-      />
-    )
+      <SavedRoutes authToken="test-token" onSearchAgain={onSearchAgain} />,
+    );
 
     const buttons = await screen.findAllByRole('button', {
       name: 'Search again',
-    })
+    });
 
-    expect(buttons).toHaveLength(2)
+    expect(buttons).toHaveLength(2);
 
     // Select the second saved route.
-    await user.click(buttons[1])
+    await user.click(buttons[1]);
 
-    expect(onSearchAgain).toHaveBeenCalledTimes(1)
-    expect(onSearchAgain).toHaveBeenCalledWith(savedRoutes[1])
+    expect(onSearchAgain).toHaveBeenCalledTimes(1);
+    expect(onSearchAgain).toHaveBeenCalledWith(savedRoutes[1]);
 
     // Confirm the correct route, not the first one.
-    expect(onSearchAgain).not.toHaveBeenCalledWith(savedRoutes[0])
-  })
+    expect(onSearchAgain).not.toHaveBeenCalledWith(savedRoutes[0]);
+  });
 
   it('does not call onSearchAgain before a button is clicked', async () => {
-    const onSearchAgain = vi.fn()
+    const onSearchAgain = vi.fn();
 
     render(
-      <SavedRoutes
-        authToken="test-token"
-        onSearchAgain={onSearchAgain}
-      />
-    )
+      <SavedRoutes authToken="test-token" onSearchAgain={onSearchAgain} />,
+    );
 
     await screen.findAllByRole('button', {
       name: 'Search again',
-    })
+    });
 
-    expect(onSearchAgain).not.toHaveBeenCalled()
-  })
-})
+    expect(onSearchAgain).not.toHaveBeenCalled();
+  });
+});

@@ -1,9 +1,8 @@
-
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import '@testing-library/jest-dom/vitest'
-import RouteDetails from './RouteDetails.jsx'
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import '@testing-library/jest-dom/vitest';
+import RouteDetails from './RouteDetails.jsx';
 
 // Mock the map to avoid loading Leaflet in the test browser.
 vi.mock('./RoutePathMap.jsx', () => ({
@@ -21,7 +20,7 @@ vi.mock('./RoutePathMap.jsx', () => ({
       )}
     </div>
   ),
-}))
+}));
 
 const route = {
   trip_1: 'T1',
@@ -43,8 +42,8 @@ const route = {
   start_stop_name: 'Scarborough Centre',
   end_stop_name: 'Union Station',
   transfer_stop: 'Kennedy Station',
-  total_fare: 5.50,
-}
+  total_fare: 5.5,
+};
 
 const pathResponse = {
   legs: [
@@ -63,90 +62,86 @@ const pathResponse = {
       ],
     },
   ],
-}
+};
 
 afterEach(() => {
-  vi.unstubAllGlobals()
-})
+  vi.unstubAllGlobals();
+});
 
 describe('See Route on Map - Issue #295', () => {
   it('opens the selected route map when View on map is clicked', async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup();
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => pathResponse,
-    })
+    });
 
-    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('fetch', fetchMock);
 
-    render(<RouteDetails route={route} />)
-
-    expect(
-      screen.getByRole('heading', { name: 'Route Details' })
-    ).toBeInTheDocument()
-
-    await user.click(
-      screen.getByRole('button', { name: 'View on map' })
-    )
+    render(<RouteDetails route={route} />);
 
     expect(
-      await screen.findByRole('heading', { name: 'Route Map' })
-    ).toBeInTheDocument()
+      screen.getByRole('heading', { name: 'Route Details' }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'View on map' }));
 
     expect(
-      await screen.findByTestId('mock-route-map')
-    ).toBeInTheDocument()
+      await screen.findByRole('heading', { name: 'Route Map' }),
+    ).toBeInTheDocument();
 
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(await screen.findByTestId('mock-route-map')).toBeInTheDocument();
 
-    const url = new URL(fetchMock.mock.calls[0][0])
-    expect(url.pathname).toBe('/api/route-path')
-    expect(url.searchParams.get('legs'))
-      .toBe('T1:A:B:1:2,T2:B:C:3:4')
-  })
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.pathname).toBe('/api/route-path');
+    expect(url.searchParams.get('legs')).toBe('T1:A:B:1:2,T2:B:C:3:4');
+  });
 
   it('passes both route legs and transfer data to the map', async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup();
 
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => pathResponse,
-    }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => pathResponse,
+      }),
+    );
 
-    render(<RouteDetails route={route} />)
+    render(<RouteDetails route={route} />);
 
-    await user.click(
-      screen.getByRole('button', { name: 'View on map' })
-    )
+    await user.click(screen.getByRole('button', { name: 'View on map' }));
 
-    expect(await screen.findAllByTestId('map-leg')).toHaveLength(2)
+    expect(await screen.findAllByTestId('map-leg')).toHaveLength(2);
 
-    expect(
-      screen.getByTestId('transfer-marker')
-    ).toHaveTextContent('Kennedy Station')
-  })
+    expect(screen.getByTestId('transfer-marker')).toHaveTextContent(
+      'Kennedy Station',
+    );
+  });
 
   it('shows an error instead of a map when the path is unavailable', async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup();
 
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: false,
-      status: 404,
-    }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+      }),
+    );
 
-    render(<RouteDetails route={route} />)
+    render(<RouteDetails route={route} />);
 
-    await user.click(
-      screen.getByRole('button', { name: 'View on map' })
-    )
+    await user.click(screen.getByRole('button', { name: 'View on map' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This route does not have a map path available.'
-    )
+      'This route does not have a map path available.',
+    );
 
-    expect(screen.queryByTestId('mock-route-map'))
-      .not.toBeInTheDocument()
-  })
-})
+    expect(screen.queryByTestId('mock-route-map')).not.toBeInTheDocument();
+  });
+});

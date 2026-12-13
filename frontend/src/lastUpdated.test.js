@@ -1,4 +1,3 @@
-
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   AGENCY_ROWS,
@@ -29,8 +28,7 @@ describe('See Last-Updated Date - Issue #259', () => {
     expect(formatLastUpdated(null)).toBe('Never');
 
     const agencies = buildAgencyDates([]);
-    expect(agencies.every(a => a.lastUpdated === null))
-      .toBe(true);
+    expect(agencies.every((a) => a.lastUpdated === null)).toBe(true);
   });
 
   it('does not mark today as out of date', () => {
@@ -65,8 +63,7 @@ describe('See Last-Updated Date - Issue #259', () => {
 
     expect(agencies).toHaveLength(6);
     expect(agencies[0].lastUpdated).not.toBeNull();
-    expect(agencies.slice(1).every(a => a.lastUpdated === null))
-      .toBe(true);
+    expect(agencies.slice(1).every((a) => a.lastUpdated === null)).toBe(true);
   });
 
   it('updates an agency date after publishing', () => {

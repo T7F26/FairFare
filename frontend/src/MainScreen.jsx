@@ -1,7 +1,8 @@
 // Main Screen (Continue as Guest story, task #50).
 // The first screen a rider sees. "Continue as guest" opens Find your trip without an account.
-import './MainScreen.css'
+import './MainScreen.css';
 
+// Welcome screen with "Continue as guest" and the profile link.
 export default function MainScreen({ onContinueAsGuest, onOpenProfile }) {
   return (
     <section className="main-screen">
@@ -18,13 +19,19 @@ export default function MainScreen({ onContinueAsGuest, onOpenProfile }) {
       >
         Continue as guest
       </button>
-      <p className="main-screen-note">No account needed. Search trips right away.</p>
+      <p className="main-screen-note">
+        No account needed. Search trips right away.
+      </p>
 
       {onOpenProfile && (
-        <button type="button" className="continue-as-guest main-screen-profile" onClick={onOpenProfile}>
+        <button
+          type="button"
+          className="continue-as-guest main-screen-profile"
+          onClick={onOpenProfile}
+        >
           Rider Profile
         </button>
       )}
     </section>
-  )
+  );
 }

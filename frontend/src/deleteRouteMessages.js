@@ -1,3 +1,4 @@
+// The message shown after Delete on a saved route.
 export function getDeleteRouteMessage(result, remainingRoutes) {
   if (result === 'cancel') {
     return '';
@@ -8,9 +9,7 @@ export function getDeleteRouteMessage(result, remainingRoutes) {
   }
 
   if (result === 'success') {
-    return remainingRoutes === 0
-      ? 'You have no saved routes'
-      : 'Route deleted';
+    return remainingRoutes === 0 ? 'You have no saved routes' : 'Route deleted';
   }
 
   return '';

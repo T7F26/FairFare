@@ -1,4 +1,10 @@
-import { render, screen, waitFor, cleanup, within } from '@testing-library/react';
+import {
+  render,
+  screen,
+  waitFor,
+  cleanup,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
@@ -15,14 +21,33 @@ beforeEach(() => {
   fetchMock.mockImplementation(async (url) => {
     if (url.includes('geocoding/v5/mapbox.places')) {
       if (url.includes('Start')) {
-        return Response.json({ features: [{ id: '1', place_name: 'Start Point', center: [-79.53, 43.64], relevance: 1 }] });
+        return Response.json({
+          features: [
+            {
+              id: '1',
+              place_name: 'Start Point',
+              center: [-79.53, 43.64],
+              relevance: 1,
+            },
+          ],
+        });
       }
       if (url.includes('End')) {
-        return Response.json({ features: [{ id: '2', place_name: 'End Point', center: [-79.64, 43.59], relevance: 1 }] });
+        return Response.json({
+          features: [
+            {
+              id: '2',
+              place_name: 'End Point',
+              center: [-79.64, 43.59],
+              relevance: 1,
+            },
+          ],
+        });
       }
       return Response.json({ features: [] });
     }
-    if (url.includes('search/searchbox/v1/forward')) return Response.json({ features: [] });
+    if (url.includes('search/searchbox/v1/forward'))
+      return Response.json({ features: [] });
     if (url.includes('stops/search')) return Response.json([]);
     if (url.includes('/api/rider-categories')) {
       return Response.json([
@@ -30,7 +55,8 @@ beforeEach(() => {
         { category_id: 5, category_name: 'Senior' },
       ]);
     }
-    if (url.includes('/api/search/routes')) return Response.json({ routes: [] });
+    if (url.includes('/api/search/routes'))
+      return Response.json({ routes: [] });
     return Response.json([]);
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -63,9 +89,13 @@ async function searchTrip(user) {
 // The payment_method sent with the last route search.
 async function lastSearchPayment() {
   await waitFor(() =>
-    expect(fetchMock.mock.calls.some(([url]) => url.includes('/api/search/routes'))).toBe(true)
+    expect(
+      fetchMock.mock.calls.some(([url]) => url.includes('/api/search/routes')),
+    ).toBe(true),
   );
-  const call = fetchMock.mock.calls.filter(([url]) => url.includes('/api/search/routes')).at(-1);
+  const call = fetchMock.mock.calls
+    .filter(([url]) => url.includes('/api/search/routes'))
+    .at(-1);
   return JSON.parse(call[1].body).payment_method;
 }
 
@@ -77,14 +107,18 @@ describe('Select Payment Method', () => {
       .getAllByRole('option')
       .map((option) => option.textContent);
 
-    expect(options).toEqual(expect.arrayContaining(['PRESTO tap', 'Debit/credit tap', 'Cash']));
+    expect(options).toEqual(
+      expect.arrayContaining(['PRESTO tap', 'Debit/credit tap', 'Cash']),
+    );
   });
 
   it('shows PRESTO tap as the payment method after saving it', async () => {
     const user = userEvent.setup();
     await saveProfile(user, 'Adult', 'PRESTO tap');
 
-    expect(await screen.findByText(/Payment method:/)).toHaveTextContent('Payment method: PRESTO tap');
+    expect(await screen.findByText(/Payment method:/)).toHaveTextContent(
+      'Payment method: PRESTO tap',
+    );
   });
 
   it('keeps the saved payment method when the profile is opened again', async () => {
@@ -94,7 +128,9 @@ describe('Select Payment Method', () => {
 
     render(<RiderProfile />);
 
-    expect(screen.getByText(/Payment method:/)).toHaveTextContent('Payment method: Cash');
+    expect(screen.getByText(/Payment method:/)).toHaveTextContent(
+      'Payment method: Cash',
+    );
     expect(screen.getByLabelText('Payment method')).toHaveValue('cash');
   });
 
